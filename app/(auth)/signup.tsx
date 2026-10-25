@@ -7,6 +7,7 @@ import { authErrorMessage, fetchRequiredTerms, registerCaregiver } from "../../s
 import { acceptCaregiverInvite } from "../../src/api/patients";
 import type { LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
+import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsAcceptance } from "../../src/components/TermsAcceptance";
 import {
   Button,
@@ -109,9 +110,12 @@ export default function SignupScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardForm contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.back}>← Voltar</Text>
-        </Pressable>
+        <View style={styles.topBar}>
+          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+            <Text style={styles.back}>← Voltar</Text>
+          </Pressable>
+          <ThemeToggle compact />
+        </View>
         <Logo />
         <Title style={{ marginTop: 16 }}>Cuidar fica mais leve junto</Title>
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>
@@ -181,7 +185,13 @@ function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.bg },
     content: { padding: space.lg, paddingBottom: 48 },
-    back: { color: c.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 12,
+      gap: 8,
+    },
+    back: { color: c.primary, fontWeight: "600", fontSize: 12 },
     invite: {
       backgroundColor: c.primarySoft,
       color: c.primary,

@@ -9,20 +9,18 @@ import {
   ListChecks,
   Users,
   CalendarHeart,
-  Moon,
-  Sun,
-  Monitor,
 } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
 import { Logo } from "../../../src/components/Logo";
+import { ThemeToggle } from "../../../src/components/ThemeToggle";
 import { Avatar, Button } from "../../../src/components/ui";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { space, type ThemeColors, type ThemePreference } from "../../../src/theme";
+import { space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
 const links = [
@@ -34,18 +32,8 @@ const links = [
   { href: "/(app)/reminder-settings", label: "Lembretes no celular", icon: Bell, hint: "Preferências locais" },
 ] as const;
 
-const APPEARANCE: {
-  value: ThemePreference;
-  label: string;
-  Icon: typeof Sun;
-}[] = [
-  { value: "light", label: "Claro", Icon: Sun },
-  { value: "dark", label: "Escuro", Icon: Moon },
-  { value: "system", label: "Sistema", Icon: Monitor },
-];
-
 export default function ProfileScreen() {
-  const { colors, isDark, preference, setPreference } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const accent = isDark ? colors.primaryDark : colors.primary;
 
@@ -71,24 +59,9 @@ export default function ProfileScreen() {
           <Text style={styles.tag}>Cuidador</Text>
         </View>
 
-        <Text style={styles.sectionLabel}>Aparência</Text>
-        <View style={styles.themeRow}>
-          {APPEARANCE.map(({ value, label, Icon }) => {
-            const on = preference === value;
-            return (
-              <Pressable
-                key={value}
-                style={[styles.themeChip, on && styles.themeChipOn]}
-                onPress={() => setPreference(value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Tema ${label}`}
-              >
-                <Icon size={16} color={on ? colors.onPrimary : accent} />
-                <Text style={[styles.themeChipText, on && styles.themeChipTextOn]}>{label}</Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.appearanceRow}>
+          <Text style={styles.appearanceLabel}>Aparência</Text>
+          <ThemeToggle />
         </View>
 
         <Text style={styles.sectionLabel}>Conta e cuidado</Text>
@@ -154,36 +127,19 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       paddingVertical: 2,
       overflow: "visible",
     },
-    themeRow: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 8,
-    },
-    themeChip: {
-      flex: 1,
+    appearanceRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      paddingVertical: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: isDark ? c.primary : c.inputBorder,
-      backgroundColor: isDark ? c.primarySoft : c.softBrand,
+      justifyContent: "space-between",
+      marginTop: 20,
+      marginBottom: 4,
+      paddingVertical: 4,
     },
-    themeChipOn: {
-      backgroundColor: c.primary,
-      borderColor: c.primary,
-    },
-    themeChipText: {
-      fontSize: 12,
+    appearanceLabel: {
+      fontSize: 13,
       fontWeight: "700",
-      color: isDark ? c.textStrong : c.primary,
-      lineHeight: 16,
-      overflow: "visible",
-    },
-    themeChipTextOn: {
-      color: isDark ? c.textStrong : c.onPrimary,
+      color: c.muted,
+      lineHeight: 20,
     },
     row: {
       flexDirection: "row",

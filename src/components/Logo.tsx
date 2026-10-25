@@ -1,14 +1,32 @@
+import { useId } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { useTheme } from "../theme/ThemeProvider";
 
 function LogoMark({ size }: { size: number }) {
+  const { colors } = useTheme();
+  const rawId = useId().replace(/:/g, "");
+  const gradId = `logoGrad-${rawId}`;
+
   return (
-    <View style={{ width: size, height: size }} accessibilityElementsHidden>
-      <Svg viewBox="0 0 90 90" width={size} height={size} fill="none">
+    <View style={{ width: size, height: size, overflow: "visible" }} accessibilityElementsHidden>
+      <Svg
+        viewBox="-2 -2 94 94"
+        width={size}
+        height={size}
+        fill="none"
+        style={{ overflow: "visible" }}
+      >
         <Defs>
-          <LinearGradient id="logoGrad" x1="25" y1="18" x2="62" y2="49" gradientUnits="userSpaceOnUse">
+          <LinearGradient
+            id={gradId}
+            x1="25"
+            y1="18"
+            x2="62"
+            y2="49"
+            gradientUnits="userSpaceOnUse"
+          >
             <Stop stopColor="#0B5C6B" />
             <Stop offset="0.5" stopColor="#2A8F9E" />
             <Stop offset="1" stopColor="#3DA9B8" />
@@ -22,9 +40,14 @@ function LogoMark({ size }: { size: number }) {
         />
         <Circle cx="15" cy="46" r="4" fill="#10b5a4" />
         <Circle cx="75" cy="46" r="4" fill="#10b5a4" />
+        {/* fill sólido de reserva + gradiente (web às vezes falha o url(#id)) */}
         <Path
           d="M33 48c-5 0-5-7-1-8 5-1 4-9-1-9-6 0-6-9 0-10h7c-1-9 12-9 12 0h4c4 0 6 3 6 7v15c0 3-2 5-5 5H33Z"
-          fill="url(#logoGrad)"
+          fill={colors.primary}
+        />
+        <Path
+          d="M33 48c-5 0-5-7-1-8 5-1 4-9-1-9-6 0-6-9 0-10h7c-1-9 12-9 12 0h4c4 0 6 3 6 7v15c0 3-2 5-5 5H33Z"
+          fill={`url(#${gradId})`}
         />
       </Svg>
     </View>
@@ -42,11 +65,11 @@ export function Logo({
   wordmark?: boolean;
 }) {
   const { colors } = useTheme();
-  const dim = size ?? (large ? (wordmark ? 72 : 114) : wordmark ? 40 : 43);
+  const dim = size ?? (large ? (wordmark ? 72 : 114) : wordmark ? 40 : 48);
 
   if (!wordmark) {
     return (
-      <View accessibilityLabel="Acolher TEA">
+      <View style={{ overflow: "visible" }} accessibilityLabel="Acolher TEA">
         <LogoMark size={dim} />
       </View>
     );
@@ -68,9 +91,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
+    overflow: "visible",
   },
   word: {
     justifyContent: "center",
+    overflow: "visible",
   },
   acolher: {
     fontSize: 34,

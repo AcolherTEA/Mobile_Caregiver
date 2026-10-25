@@ -13,6 +13,7 @@ import {
 } from "../../src/api/auth";
 import type { AuthTokensResponse, LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
+import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
 import {
   Button,
@@ -32,8 +33,8 @@ import { useTheme } from "../../src/theme/ThemeProvider";
 type PendingGoogle = { ticket: string; terms: LegalTermVersionResponse[] };
 
 export default function LoginScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [email, setEmail] = useState("");
@@ -124,9 +125,12 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardForm contentContainerStyle={styles.content}>
-        <Pressable onPress={() => router.back()}>
-          <Text style={styles.back}>← Voltar</Text>
-        </Pressable>
+        <View style={styles.topBar}>
+          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+            <Text style={styles.back}>← Voltar</Text>
+          </Pressable>
+          <ThemeToggle compact />
+        </View>
         <Logo />
         <Title style={{ marginTop: 16 }}>Bem-vinda de volta</Title>
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>Entre para continuar o dia da criança.</Muted>
@@ -170,25 +174,32 @@ export default function LoginScreen() {
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, isDark: boolean) {
+  const googleInk = isDark ? c.textStrong : c.primary;
   return StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
-  content: { padding: space.lg, paddingBottom: 40 },
-  back: { color: c.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
-  link: {
-    color: c.primary,
-    textAlign: "center",
-    fontWeight: "600",
-    marginTop: 16,
-    fontSize: 12,
-  },
-  googleG: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: c.primary,
-    marginRight: 8,
-  },
-  googleLabel: { color: c.primary, fontWeight: "600", fontSize: 13 },
-});
+    safe: { flex: 1, backgroundColor: c.bg },
+    content: { padding: space.lg, paddingBottom: 40 },
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      marginBottom: 12,
+      gap: 8,
+    },
+    back: { color: c.primary, fontWeight: "600", fontSize: 12 },
+    link: {
+      color: c.primary,
+      textAlign: "center",
+      fontWeight: "600",
+      marginTop: 16,
+      fontSize: 12,
+    },
+    googleG: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: googleInk,
+      marginRight: 8,
+    },
+    googleLabel: { color: googleInk, fontWeight: "600", fontSize: 13 },
+  });
 }
 
