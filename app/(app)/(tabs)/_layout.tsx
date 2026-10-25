@@ -14,7 +14,7 @@ function TabIcon({ Icon, color }: { Icon: typeof Home; color: string }) {
 }
 
 export default function TabsLayout() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   /** Espaço mínimo para o rótulo; no web o inset costuma ser 0. */
   const bottomPad = Math.max(insets.bottom, Platform.OS === "web" ? 12 : 8);
@@ -26,7 +26,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: isDark ? colors.primaryDark : colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,

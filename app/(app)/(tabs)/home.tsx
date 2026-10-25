@@ -34,8 +34,9 @@ function mondayOf(date = new Date()) {
 }
 
 export default function HomeScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const accent = isDark ? colors.primaryDark : colors.primary;
 
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const user = useAuthStore((s) => s.session?.user);
@@ -172,20 +173,20 @@ export default function HomeScreen() {
                 : "Registro diário"
             }
             onPress={() => router.push("/(app)/(tabs)/daily")}
-            icon={<Moon size={20} color={colors.primary} />}
+            icon={<Moon size={20} color={accent} />}
           />
           <ActionCard
             title="Lembretes"
             badge={activeMeds.length || undefined}
             onPress={() => router.push("/(app)/reminders")}
-            icon={<Pill size={20} color={colors.primary} />}
-            chevron={<ChevronRight size={18} color={colors.muted} />}
+            icon={<Pill size={20} color={accent} />}
+            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
           />
           <ActionCard
             title="Histórico"
             onPress={() => router.push("/(app)/(tabs)/history")}
             icon={<History size={20} color={colors.tealDark} />}
-            chevron={<ChevronRight size={18} color={colors.muted} />}
+            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
           />
           <ActionCard
             tone="incident"
@@ -203,8 +204,8 @@ export default function HomeScreen() {
           <ActionCard
             title="Rede de cuidado"
             onPress={() => router.push("/(app)/contacts")}
-            icon={<Users size={20} color={colors.primary} />}
-            chevron={<ChevronRight size={18} color={colors.muted} />}
+            icon={<Users size={20} color={accent} />}
+            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
           />
         </View>
 

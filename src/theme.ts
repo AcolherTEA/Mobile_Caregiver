@@ -82,58 +82,59 @@ export const lightColors: ThemeColors = {
 };
 
 /**
- * Dark — slate elevado e lavagens suaves (não preto/neon).
- * Cartões tipados usam pastel escuro dessaturado + accent legível.
+ * Dark — fundo slate + azul petróleo claro nos controles.
+ * No light o soft some no branco; no dark primarySoft/primary
+ * precisam ser mais claros para destacar botões e ícones.
  */
 export const darkColors: ThemeColors = {
   bg: "#171E2A",
   shellBg: "#121820",
-  card: "#222B3A",
+  card: "#243044",
   soft: "#1C2533",
-  softBrand: "#1C2E34",
-  softPurple: "#1C2E34",
-  primary: "#5BAFBC",
-  primaryDark: "#8FCDD6",
-  primarySoft: "#243840",
-  primaryMuted: "#8AAAB2",
+  softBrand: "#243840",
+  softPurple: "#243840",
+  primary: "#6FC5D2",
+  primaryDark: "#A0DCE5",
+  primarySoft: "#3A5F6A",
+  primaryMuted: "#9BC4CC",
   onPrimary: "#0F1A20",
   text: "#E8EEF4",
   textStrong: "#F2F6FA",
   muted: "#A0AEBC",
   mutedSoft: "#7A8A9A",
-  line: "#2E3A4C",
+  line: "#354556",
   inputBg: "#1C2533",
-  inputBorder: "#3A475C",
+  inputBorder: "#4A6270",
   overlay: "#0C1218AA",
   tabBar: "#1A2230F2",
   tabBarBorder: "#2A3548",
-  teal: "#4DB8A8",
-  tealSoft: "#1E3330",
-  tealDark: "#8FD4C8",
+  teal: "#5BC4B4",
+  tealSoft: "#2A4A45",
+  tealDark: "#9FE0D4",
   red: "#E07A7C",
   redSoft: "#3A282A",
   amber: "#E0B45A",
   amberSoft: "#332B1E",
   amberDark: "#E8C878",
   blue: "#7BA8E0",
-  blueSoft: "#222E3C",
+  blueSoft: "#2A3A4E",
   danger: "#E07A7C",
-  success: "#4DB8A8",
+  success: "#5BC4B4",
   warning: "#E0B45A",
 };
 
 export function buildSoftTone(c: ThemeColors, scheme: "light" | "dark"): SoftToneMap {
   const dark = scheme === "dark";
   return {
-    primary: { bg: c.primarySoft, fg: dark ? c.primaryDark : c.primary },
-    purple: { bg: c.primarySoft, fg: dark ? c.primaryDark : c.primary },
-    teal: { bg: c.tealSoft, fg: c.tealDark },
-    red: { bg: c.redSoft, fg: c.red },
-    amber: { bg: c.amberSoft, fg: c.amberDark },
-    blue: { bg: c.blueSoft, fg: c.blue },
-    // Pastéis escuros suaves (sem verde floresta / índigo saturado)
-    green: { bg: dark ? "#1E2E28" : "#EAF8EE", fg: dark ? "#8FCB9B" : "#1F7A45" },
-    indigo: { bg: dark ? "#242838" : "#EEF0FF", fg: dark ? "#A8B4E0" : "#3F4FC9" },
+    // Dark: texto claro no soft; cor fica nos ícones/bordas
+    primary: { bg: c.primarySoft, fg: dark ? c.textStrong : c.primary },
+    purple: { bg: c.primarySoft, fg: dark ? c.textStrong : c.primary },
+    teal: { bg: c.tealSoft, fg: dark ? c.textStrong : c.tealDark },
+    red: { bg: c.redSoft, fg: dark ? c.textStrong : c.red },
+    amber: { bg: c.amberSoft, fg: dark ? c.textStrong : c.amberDark },
+    blue: { bg: c.blueSoft, fg: dark ? c.textStrong : c.blue },
+    green: { bg: dark ? "#1E2E28" : "#EAF8EE", fg: dark ? c.textStrong : "#1F7A45" },
+    indigo: { bg: dark ? "#242838" : "#EEF0FF", fg: dark ? c.textStrong : "#3F4FC9" },
   };
 }
 

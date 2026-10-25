@@ -262,7 +262,7 @@ function makeStyles(c: ThemeColors) {
     },
     selectRowOn: { borderColor: c.primary, backgroundColor: c.primarySoft },
     selectRowLabel: { fontSize: 14, fontWeight: "600", color: c.text },
-    selectRowLabelOn: { color: c.primaryDark },
+    selectRowLabelOn: { color: c.textStrong },
     selectRowHint: { fontSize: 12, color: c.muted, marginTop: 2 },
     selectDone: {
       marginTop: 8,
@@ -385,7 +385,7 @@ export function Button({
   tone?: BtnTone;
   children?: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useUiStyles();
   const toneBg =
     tone === "teal"
@@ -397,13 +397,21 @@ export function Button({
           : tone === "blue"
             ? colors.blue
             : colors.primary;
+  // Dark: secundário em azul claro para destacar do fundo; light permanece clean.
+  const secondaryStyle = isDark
+    ? {
+        backgroundColor: colors.primarySoft,
+        borderColor: colors.primary,
+        borderWidth: 1,
+      }
+    : styles.buttonSecondary;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        secondary ? styles.buttonSecondary : { backgroundColor: toneBg },
+        secondary ? secondaryStyle : { backgroundColor: toneBg },
         tone === "amber" && !secondary ? { shadowColor: "#000" } : null,
         (pressed || disabled) && { opacity: 0.7 },
       ]}
@@ -413,6 +421,7 @@ export function Button({
           style={[
             styles.buttonText,
             secondary && styles.buttonTextSecondary,
+            secondary && isDark && { color: colors.textStrong },
             tone === "amber" && !secondary ? { color: "#553900" } : null,
           ]}
         >
@@ -664,21 +673,20 @@ export function ActionCard({
   const redFill = isDark
     ? { backgroundColor: colors.redSoft, borderColor: colors.red, borderWidth: 1 }
     : { backgroundColor: colors.red, borderWidth: 0 };
-  const filledTitle = isDark
-    ? brand
-      ? colors.primaryDark
-      : colors.red
-    : colors.onPrimary;
-  const filledSub = isDark
-    ? brand
-      ? colors.primaryMuted
-      : `${colors.red}cc`
-    : `${colors.onPrimary}cc`;
+  // Dark: título branco (legível); light: onPrimary no preenchimento sólido.
+  const filledTitle = isDark ? colors.textStrong : colors.onPrimary;
+  const filledSub = isDark ? colors.muted : `${colors.onPrimary}cc`;
   return (
     <Pressable
       onPress={onPress}
       style={[
         styles.actionCard,
+        isDark &&
+          !filled &&
+          tone !== "incident" && {
+            backgroundColor: colors.card,
+            borderColor: `${colors.primary}55`,
+          },
         brand && brandFill,
         tone === "red" && redFill,
         tone === "incident" && styles.incidentCard,
@@ -695,6 +703,9 @@ export function ActionCard({
               backgroundColor: isDark ? colors.card : colors.redSoft,
             },
             tone === "incident" && { backgroundColor: colors.card },
+            !filled &&
+              tone !== "incident" &&
+              isDark && { backgroundColor: colors.primarySoft },
           ]}
         >
           {icon}
@@ -707,7 +718,9 @@ export function ActionCard({
             style={[
               styles.actionSub,
               filled && { color: filledSub },
-              tone === "incident" && { color: colors.amberDark },
+              tone === "incident" && {
+                color: isDark ? colors.muted : colors.amberDark,
+              },
             ]}
           >
             {subtitle}

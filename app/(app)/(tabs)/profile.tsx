@@ -45,8 +45,9 @@ const APPEARANCE: {
 ];
 
 export default function ProfileScreen() {
-  const { colors, preference, setPreference } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark, preference, setPreference } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const accent = isDark ? colors.primaryDark : colors.primary;
 
   const session = useAuthStore((s) => s.session);
   const clear = useAuthStore((s) => s.clearSession);
@@ -83,7 +84,7 @@ export default function ProfileScreen() {
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={`Tema ${label}`}
               >
-                <Icon size={16} color={on ? colors.onPrimary : colors.primary} />
+                <Icon size={16} color={on ? colors.onPrimary : accent} />
                 <Text style={[styles.themeChipText, on && styles.themeChipTextOn]}>{label}</Text>
               </Pressable>
             );
@@ -94,13 +95,13 @@ export default function ProfileScreen() {
         {links.map((item) => (
           <Pressable key={item.href} style={styles.row} onPress={() => router.push(item.href as never)}>
             <View style={styles.iconWrap}>
-              <item.icon size={18} color={colors.primary} />
+              <item.icon size={18} color={accent} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{item.label}</Text>
               <Text style={styles.rowHint}>{item.hint}</Text>
             </View>
-            <ChevronRight size={18} color={colors.muted} />
+            <ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />
           </Pressable>
         ))}
 
@@ -121,7 +122,7 @@ export default function ProfileScreen() {
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, isDark: boolean) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.bg },
     scroll: { padding: space.lg, paddingBottom: 40 },
@@ -129,15 +130,15 @@ function makeStyles(c: ThemeColors) {
       alignItems: "center",
       paddingVertical: 23,
       borderRadius: 23,
-      backgroundColor: c.softBrand,
+      backgroundColor: isDark ? c.primarySoft : c.softBrand,
     },
     name: { fontSize: 18, fontWeight: "700", marginTop: 16, color: c.textStrong },
     email: { color: c.muted, fontSize: 11, marginTop: 7 },
     tag: {
       marginTop: 13,
       fontSize: 9,
-      color: c.primary,
-      backgroundColor: c.primarySoft,
+      color: isDark ? c.textStrong : c.primary,
+      backgroundColor: isDark ? c.card : c.primarySoft,
       paddingHorizontal: 8,
       paddingVertical: 4,
       borderRadius: 5,
@@ -167,8 +168,8 @@ function makeStyles(c: ThemeColors) {
       paddingVertical: 12,
       borderRadius: 14,
       borderWidth: 1,
-      borderColor: c.inputBorder,
-      backgroundColor: c.softBrand,
+      borderColor: isDark ? c.primary : c.inputBorder,
+      backgroundColor: isDark ? c.primarySoft : c.softBrand,
     },
     themeChipOn: {
       backgroundColor: c.primary,
@@ -177,22 +178,23 @@ function makeStyles(c: ThemeColors) {
     themeChipText: {
       fontSize: 12,
       fontWeight: "700",
-      color: c.primary,
+      color: isDark ? c.textStrong : c.primary,
       lineHeight: 16,
       overflow: "visible",
     },
     themeChipTextOn: {
-      color: c.onPrimary,
+      color: isDark ? c.textStrong : c.onPrimary,
     },
     row: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
       borderWidth: 1,
-      borderColor: c.line,
+      borderColor: isDark ? c.primaryMuted + "55" : c.line,
       borderRadius: 15,
       padding: 14,
       marginBottom: 10,
+      backgroundColor: c.card,
     },
     iconWrap: {
       width: 35,

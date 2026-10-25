@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { getDiaryCalendar, getDiaryHistory } from "../../../src/api/diary";
 import type { DiaryCalendarDay, DiaryFillStatus } from "../../../src/api/types";
 import { listAdministrations } from "../../../src/api/medications";
+import { DateBadge } from "../../../src/components/DateBadge";
 import { OptionSelect } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
 import {
@@ -32,7 +33,6 @@ import {
   fillKind,
   fillStatusStyleFor,
   formatPeriod,
-  toneForOutcome,
   type FillKind,
 } from "../../../src/outcomeVisuals";
 import { usePatientStore } from "../../../src/stores/patientStore";
@@ -70,7 +70,7 @@ function StatusDot({ kind }: { kind: FillKind }) {
   const Icon = kind === "complete" ? Check : kind === "partial" ? TriangleAlert : Clock3;
   return (
     <View
-      style={[styles.statusDot, { backgroundColor: style.bg, borderColor: style.border }]}
+      style={[styles.statusDot, { borderColor: style.border }]}
       accessibilityLabel={style.label}
     >
       <Icon size={14} color={style.border} strokeWidth={2.5} />
@@ -94,7 +94,7 @@ function formatSavedAt(iso?: string | null) {
 }
 
 export default function HistoryScreen() {
-  const { colors, softTone } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const fillStyles = useMemo(() => fillStatusStyleFor(colors), [colors]);
 
@@ -224,11 +224,6 @@ export default function HistoryScreen() {
     );
   }, [historyQuery.data, medsHistoryQuery.data, q, tab, fillStyles]);
 
-  const monthShort = focus
-    .toLocaleDateString("pt-BR", { month: "short" })
-    .replace(".", "")
-    .toUpperCase();
-
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -236,18 +231,14 @@ export default function HistoryScreen() {
           <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
             <Text style={styles.title}>Histórico</Text>
           </View>
-          <Pressable
-            style={styles.dateBadge}
+          <DateBadge
+            date={focus}
+            accessibilityLabel="Abrir calendário"
             onPress={() => {
               setCursor({ year: focus.getFullYear(), month: focus.getMonth() });
               setCalOpen(true);
             }}
-            accessibilityLabel="Abrir calendário"
-            accessibilityRole="button"
-          >
-            <Text style={styles.dateDay}>{focus.getDate()}</Text>
-            <Text style={styles.dateMonth}>{monthShort}</Text>
-          </Pressable>
+          />
         </View>
 
         <OptionSelect
@@ -286,32 +277,29 @@ export default function HistoryScreen() {
               </Pressable>
             ) : null}
 
-            {historyRows.map((e) => {
-              const tone = toneForOutcome(e.uiColor, e.outcomeCode, softTone);
-              return (
-                <Pressable
-                  key={e.id}
-                  style={[styles.card, { backgroundColor: tone.bg, borderColor: `${tone.fg}44` }]}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/(app)/day",
-                      params: { date: e.periodStart },
-                    })
-                  }
-                >
-                  <StatusDot kind={e.kind} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.cardTitle, { color: tone.fg }]}>{e.title}</Text>
-                    <Text style={styles.cardBody}>
-                      {[e.cadence, e.statusLabel, e.late ? "com atraso" : null]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Text>
-                    {e.savedAt ? <Text style={styles.cardMeta}>{e.savedAt}</Text> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
+            {historyRows.map((e) => (
+              <Pressable
+                key={e.id}
+                style={styles.card}
+                onPress={() =>
+                  router.push({
+                    pathname: "/(app)/day",
+                    params: { date: e.periodStart },
+                  })
+                }
+              >
+                <StatusDot kind={e.kind} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle}>{e.title}</Text>
+                  <Text style={styles.cardBody}>
+                    {[e.cadence, e.statusLabel, e.late ? "com atraso" : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  {e.savedAt ? <Text style={styles.cardMeta}>{e.savedAt}</Text> : null}
+                </View>
+              </Pressable>
+            ))}
 
             {tab === "meds"
               ? (adminsQuery.data ?? []).map((a) => (
@@ -520,26 +508,6 @@ function makeStyles(c: ThemeColors) {
     overflow: "visible",
   },
   sub: { fontSize: 12, color: c.muted, marginTop: 4, lineHeight: 17 },
-  dateBadge: {
-    alignItems: "center",
-    justifyContent: "center",
-    minWidth: 56,
-    paddingHorizontal: 4,
-  },
-  dateDay: {
-    fontSize: 32,
-    fontWeight: "800",
-    color: c.primary,
-    letterSpacing: -1,
-    lineHeight: 34,
-  },
-  dateMonth: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: c.primaryDark,
-    letterSpacing: 0.6,
-    lineHeight: 14,
-  },
   monthNav: {
     flexDirection: "row",
     alignItems: "center",
@@ -657,15 +625,16 @@ function makeStyles(c: ThemeColors) {
     borderRadius: 14,
     padding: 12,
     marginBottom: 8,
-    backgroundColor: c.soft,
+    backgroundColor: c.card,
   },
   statusDot: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    borderWidth: 1,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: c.soft,
   },
   cardTitle: { fontSize: 14, fontWeight: "600", color: c.textStrong, lineHeight: 18 },
   cardBody: { fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },

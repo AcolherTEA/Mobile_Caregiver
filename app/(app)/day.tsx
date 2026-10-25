@@ -13,7 +13,6 @@ import {
   cadenceLabel,
   fillKind,
   fillStatusStyleFor,
-  toneForOutcome,
   type FillKind,
 } from "../../src/outcomeVisuals";
 import { usePatientStore } from "../../src/stores/patientStore";
@@ -26,7 +25,7 @@ function StatusBadge({ kind }: { kind: FillKind }) {
   const config = fillStatusStyleFor(colors)[kind];
   const Icon = kind === "complete" ? Check : kind === "partial" ? TriangleAlert : Clock3;
   return (
-    <View style={[styles.badge, { backgroundColor: config.bg, borderColor: config.border }]}>
+    <View style={[styles.badge, { borderColor: config.border }]}>
       <Icon size={13} color={config.border} strokeWidth={2.6} />
     </View>
   );
@@ -44,7 +43,7 @@ function formatDayTitle(iso: string) {
 }
 
 export default function DayScreen() {
-  const { colors, softTone } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const fillStyles = useMemo(() => fillStatusStyleFor(colors), [colors]);
 
@@ -93,11 +92,10 @@ export default function DayScreen() {
 
         {items.map((tile) => {
           const kind = fillKind(tile.fillStatus, tile.late);
-          const tone = toneForOutcome(tile.uiColor, tile.outcomeCode, softTone);
           return (
             <Pressable
               key={tile.outcomeCode}
-              style={[styles.card, { backgroundColor: tone.bg, borderColor: `${tone.fg}33` }]}
+              style={styles.card}
               onPress={() =>
                 router.push({
                   pathname: "/(app)/diary-fill",
@@ -107,7 +105,7 @@ export default function DayScreen() {
             >
               <StatusBadge kind={kind} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.cardTitle, { color: tone.fg }]}>{tile.outcomeName}</Text>
+                <Text style={styles.cardTitle}>{tile.outcomeName}</Text>
                 <Text style={styles.cardBody}>
                   {cadenceLabel(tile.cadence)} · {fillStyles[kind].label}
                   {tile.late ? " · com atraso" : ""}
@@ -223,6 +221,7 @@ function makeStyles(c: ThemeColors) {
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: c.soft,
   },
   cardTitle: { fontSize: 13, fontWeight: "700", color: c.textStrong },
   cardBody: { fontSize: 11, color: c.muted, marginTop: 3 },
