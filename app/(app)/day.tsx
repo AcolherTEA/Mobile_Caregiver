@@ -27,7 +27,7 @@ function StatusBadge({ kind }: { kind: FillKind }) {
   const Icon = kind === "complete" ? Check : kind === "partial" ? TriangleAlert : Clock3;
   return (
     <View style={[styles.badge, { backgroundColor: config.bg, borderColor: config.border }]}>
-      <Icon size={13} color={config.fg} strokeWidth={2.6} />
+      <Icon size={13} color={config.border} strokeWidth={2.6} />
     </View>
   );
 }

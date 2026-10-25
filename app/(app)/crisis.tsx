@@ -32,7 +32,12 @@ export default function CrisisAlertScreen() {
     onSuccess: (res) => {
       router.push({
         pathname: "/(app)/notified",
-        params: { count: String(res.notificationsEnqueued ?? 0) },
+        params: {
+          count: String(res.notificationsEnqueued ?? 0),
+          caregivers: String(res.caregiverNotificationsEnqueued ?? 0),
+          contacts: String(res.contactNotificationsEnqueued ?? 0),
+          attempted: String(res.contactsAttempted ?? 0),
+        },
       });
     },
     onError: (err) => setError(authErrorMessage(err)),

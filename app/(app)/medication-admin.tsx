@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -52,23 +52,34 @@ function statusLabel(status: AdministrationStatus) {
   }
 }
 
+/** Instante no fuso do servidor (America/Fortaleza, UTC−3) — evita dia errado no histórico. */
 function combineDateAndTime(dateIso: string, timeHHmm: string) {
-  const [h, m] = timeHHmm.split(":").map(Number);
-  const [y, mo, d] = dateIso.split("-").map(Number);
-  const dt = new Date(y, (mo ?? 1) - 1, d ?? 1, h ?? 0, m ?? 0, 0, 0);
-  return dt.toISOString();
+  const hhmm = (timeHHmm || "12:00").slice(0, 5);
+  const safe = /^\d{2}:\d{2}$/.test(hhmm) ? hhmm : "12:00";
+  return `${dateIso}T${safe}:00-03:00`;
 }
 
 export default function MedicationAdminScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const { date: dateParam, medicationId, medicationTimeId } = useLocalSearchParams<{
+  const {
+    date: dateParam,
+    medicationId,
+    medicationTimeId,
+    patientId: patientParam,
+  } = useLocalSearchParams<{
     date?: string;
     medicationId?: string;
     medicationTimeId?: string;
+    patientId?: string;
   }>();
-  const patientId = usePatientStore((s) => s.selectedPatientId);
+  const selectedId = usePatientStore((s) => s.selectedPatientId);
+  const setSelected = usePatientStore((s) => s.setSelectedPatientId);
+  const patientId = (typeof patientParam === "string" ? patientParam : null) || selectedId;
+  useEffect(() => {
+    if (patientId && patientId !== selectedId) setSelected(patientId);
+  }, [patientId, selectedId, setSelected]);
   const queryClient = useQueryClient();
   const date = dateParam || localDate();
 
@@ -103,6 +114,28 @@ export default function MedicationAdminScreen() {
     const active = (medsQuery.data ?? []).filter((m) => m.active !== false);
     const out: Slot[] = [];
     for (const med of active) {
+      // Intervalo adaptativo: um slot alinhado a nextDueAt (não slots fixos do dia).
+      if (med.scheduleMode === "EVERY_N_HOURS") {
+        const dueIso = med.nextDueAt ?? null;
+        let timeLabel = `A cada ${med.intervalHours ?? "?"}h`;
+        let plannedAtIso = combineDateAndTime(date, "12:00");
+        if (dueIso) {
+          plannedAtIso = dueIso;
+          const localLabel = new Date(dueIso).toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+            timeZone: "America/Fortaleza",
+          });
+          timeLabel = `Próxima · ${localLabel} (a cada ${med.intervalHours ?? "?"}h)`;
+        }
+        out.push({
+          key: med.id,
+          medication: med,
+          timeLabel,
+          plannedAtIso,
+        });
+        continue;
+      }
       const schedule = med.schedule?.length
         ? med.schedule
         : (med.times ?? []).map((t, i) => ({ id: `legacy-${i}`, time: t, dueTime: t }));
@@ -110,10 +143,7 @@ export default function MedicationAdminScreen() {
         out.push({
           key: med.id,
           medication: med,
-          timeLabel:
-            med.scheduleMode === "EVERY_N_HOURS"
-              ? `A cada ${med.intervalHours ?? "?"}h`
-              : "Sem horário fixo",
+          timeLabel: "Sem horário fixo",
           plannedAtIso: combineDateAndTime(date, "12:00"),
         });
         continue;
@@ -139,8 +169,7 @@ export default function MedicationAdminScreen() {
     return (adminsQuery.data ?? []).some(
       (a) =>
         a.medicationId === selected.medication.id &&
-        (selected.timeId ? a.plannedTimeId === selected.timeId : true) &&
-        a.status !== "SKIPPED",
+        (selected.timeId ? a.plannedTimeId === selected.timeId : true),
     );
   }, [adminsQuery.data, selected]);
 
@@ -307,7 +336,7 @@ export default function MedicationAdminScreen() {
                   placeholder="Motivo, reação…"
                 />
                 {alreadyDone ? (
-                  <Muted>Já há registro para este horário hoje — você ainda pode adicionar outro.</Muted>
+                  <Muted>Já há registro para este horário hoje.</Muted>
                 ) : null}
               </SoftPanel>
             ) : null}
@@ -395,8 +424,17 @@ export default function MedicationAdminScreen() {
 
         <Button
           label={saveMutation.isPending ? "Salvando…" : "Salvar administração"}
-          onPress={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending || (mode === "prescribed" && !selected)}
+          onPress={() => {
+            if (mode === "prescribed" && alreadyDone) {
+              setError("Já existe registro para este horário hoje.");
+              return;
+            }
+            saveMutation.mutate();
+          }}
+          disabled={
+            saveMutation.isPending
+            || (mode === "prescribed" && (!selected || alreadyDone))
+          }
         />
       </ScrollView>
     </SafeAreaView>

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
 import {
@@ -31,6 +31,7 @@ export default function GoogleCallbackScreen() {
   const [accepted, setAccepted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
+  const startedTicket = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,6 +45,9 @@ export default function GoogleCallbackScreen() {
         setError("Ticket Google ausente.");
         return;
       }
+      // Evita double-complete (Strict Mode / remount) queimando o ticket.
+      if (startedTicket.current === nextTicket) return;
+      startedTicket.current = nextTicket;
       setTicket(nextTicket);
       try {
         const tokens = await completeGoogleLogin(nextTicket);
@@ -62,6 +66,7 @@ export default function GoogleCallbackScreen() {
           setError("Aceite o termo de privacidade atualizado para continuar.");
           return;
         }
+        startedTicket.current = null;
         setError(authErrorMessage(err));
       }
     })();

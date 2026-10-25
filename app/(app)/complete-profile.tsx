@@ -204,8 +204,15 @@ export default function CompleteProfileScreen() {
       if (diagnosisDate.trim() && !diagnosisIso) {
         throw new Error("Data do diagnóstico inválida. Use DD/MM/AAAA.");
       }
-      const phone = phoneBrToDigits(emergencyPhone);
-      if (phone.length < 10) throw new Error("Telefone do contato inválido.");
+      const lockedFields = new Set(patientQuery.data?.lockedFields ?? []);
+      // Campos locked: reenviar o valor exato do servidor (sem reformatar → evita FIELD_LOCKED).
+      let phone: string;
+      if (lockedFields.has("emergencyContactPhone")) {
+        phone = (patientQuery.data?.emergencyContactPhone ?? "").trim();
+      } else {
+        phone = phoneBrToDigits(emergencyPhone);
+        if (phone.length < 10) throw new Error("Telefone do contato inválido.");
+      }
 
       const traits: ClinicalTraitBody[] = [
         ...[...selectedTraitCodes].map((code) => {
@@ -221,24 +228,28 @@ export default function CompleteProfileScreen() {
         })),
       ];
 
-      const municipalityLocked = (patientQuery.data?.lockedFields ?? []).includes(
-        "municipality",
-      );
       let municipalityValue: string;
-      if (municipalityLocked && legacyMunicipality) {
-        municipalityValue = legacyMunicipality;
+      if (lockedFields.has("municipality")) {
+        municipalityValue = (patientQuery.data?.municipality ?? legacyMunicipality ?? "").trim();
+        if (!municipalityValue) {
+          throw new Error("Município bloqueado ausente. Atualize o app ou contate o suporte.");
+        }
       } else if (isValidMunicipality(municipality, uf)) {
         municipalityValue = formatMunicipality(municipality, uf);
       } else {
         throw new Error("Selecione um município válido para o estado.");
       }
 
+      const emergencyNameValue = lockedFields.has("emergencyContactName")
+        ? (patientQuery.data?.emergencyContactName ?? "").trim()
+        : emergencyName.trim();
+
       return updatePatient(patientId, {
         fullName: fullName.trim(),
         birthDate: birthIso,
         municipality: municipalityValue,
         sex,
-        emergencyContactName: emergencyName.trim(),
+        emergencyContactName: emergencyNameValue,
         emergencyContactPhone: phone,
         emergencyContactRelation: emergencyRelation.trim() || undefined,
         notes: notes.trim() || undefined,

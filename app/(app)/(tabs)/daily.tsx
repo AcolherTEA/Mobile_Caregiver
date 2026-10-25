@@ -46,7 +46,7 @@ function StatusBadge({ kind }: { kind: FillKind }) {
       accessibilityLabel={config.label}
       accessibilityRole="image"
     >
-      <Icon size={13} color={config.fg} strokeWidth={2.6} />
+      <Icon size={13} color={config.border} strokeWidth={2.6} />
     </View>
   );
 }
@@ -126,7 +126,13 @@ export default function DailyScreen() {
     return (
       <Pressable
         key={tile.outcomeCode}
-        style={[styles.tile, { backgroundColor: tone.bg }]}
+        style={[
+          styles.tile,
+          {
+            backgroundColor: tone.bg,
+            borderColor: `${tone.fg}33`,
+          },
+        ]}
         onPress={() =>
           router.push({
             pathname: "/(app)/diary-fill",
@@ -139,7 +145,7 @@ export default function DailyScreen() {
           <Icon size={22} color={tone.fg} />
           <StatusBadge kind={kind} />
         </View>
-        <Text style={styles.tileTitle}>{tile.outcomeName}</Text>
+        <Text style={[styles.tileTitle, { color: tone.fg }]}>{tile.outcomeName}</Text>
       </Pressable>
     );
   };
@@ -330,6 +336,8 @@ function makeStyles(c: ThemeColors) {
     borderRadius: 16,
     padding: 12,
     justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: c.line,
   },
   tileTop: {
     flexDirection: "row",

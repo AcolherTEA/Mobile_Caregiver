@@ -3,7 +3,7 @@ import { AppState, type AppStateStatus, Platform } from "react-native";
 import { getReminderPlan, type ReminderPlanItem } from "../api/reminderPlan";
 
 const SOURCE = "acolher-plan";
-const MAX_SCHEDULE = 50;
+const MAX_SCHEDULE = 120;
 const CHANNEL_ID = "acolher-reminders";
 
 type NotificationsModule = typeof import("expo-notifications");
@@ -131,11 +131,15 @@ export async function syncLocalRemindersFromApi(): Promise<{
       }
       await ensureAndroidChannel(Notifications);
 
+      // Só cancela locais depois de obter o plano — falha de rede não zera a agenda.
       let plan;
       try {
         plan = await getReminderPlan(14);
       } catch {
-        return { scheduled: 0, message: "Não foi possível carregar o plano de lembretes." };
+        return {
+          scheduled: 0,
+          message: "Não foi possível carregar o plano; lembretes locais preservados.",
+        };
       }
 
       await cancelOwned(Notifications);

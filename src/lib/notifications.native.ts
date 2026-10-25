@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { Platform } from "react-native";
 
 import { registerPushToken } from "../api/notificationsApi";
+import { usePatientStore } from "../stores/patientStore";
 
 /** Push remoto indisponível no Expo Go Android desde SDK 53; locais ainda funcionam. */
 const isExpoGoAndroid =
@@ -39,6 +40,10 @@ async function getNotifications(): Promise<NotificationsModule | null> {
 
 function openFromNotificationData(data: Record<string, unknown> | undefined) {
   if (!data) return;
+  const patientId = data.patientId ? String(data.patientId) : null;
+  if (patientId) {
+    usePatientStore.getState().setSelectedPatientId(patientId);
+  }
   const kind = String(data.kind ?? data.type ?? "");
   if (
     kind.includes("MEDICATION_DUE") ||
@@ -48,6 +53,7 @@ function openFromNotificationData(data: Record<string, unknown> | undefined) {
     router.push({
       pathname: "/(app)/medication-admin",
       params: {
+        ...(patientId ? { patientId } : {}),
         medicationId: data.medicationId ? String(data.medicationId) : undefined,
         medicationTimeId: data.medicationTimeId ? String(data.medicationTimeId) : undefined,
       },
@@ -57,7 +63,10 @@ function openFromNotificationData(data: Record<string, unknown> | undefined) {
   if (kind.includes("DIARY_DUE") || data.outcomeCode) {
     router.push({
       pathname: "/(app)/diary-fill",
-      params: { outcomeCode: String(data.outcomeCode ?? "") },
+      params: {
+        ...(patientId ? { patientId } : {}),
+        outcomeCode: String(data.outcomeCode ?? ""),
+      },
     });
     return;
   }

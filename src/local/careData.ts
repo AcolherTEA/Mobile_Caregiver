@@ -182,10 +182,12 @@ export function needsCaregiverDemographics(patient: {
 }): boolean {
   if (patient.missingFields && patient.missingFields.length > 0) return true;
   if (patient.profileStatus === "COMPLETE") return false;
+  // Médico pode ter preenchido demografia sem placeholders — status ainda PENDING até o cuidador confirmar.
+  if (patient.profileStatus === "PENDING_CAREGIVER") return true;
   const blank = (v?: string | null) => {
     if (!v || !v.trim()) return true;
     const t = v.trim().toUpperCase();
-    return t === DEMOGRAPHICS_PLACEHOLDER || t === "A DEFINIR";
+    return t === DEMOGRAPHICS_PLACEHOLDER || t === "A DEFINIR" || t === "A_DEFINIR";
   };
   return blank(patient.municipality) || blank(patient.emergencyContactName) || blank(patient.emergencyContactPhone);
 }

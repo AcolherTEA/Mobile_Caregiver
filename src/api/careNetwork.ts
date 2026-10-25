@@ -28,6 +28,9 @@ export type CrisisAlert = {
   diaryCycleId?: string | null;
   createdAt: string;
   notificationsEnqueued?: number;
+  caregiverNotificationsEnqueued?: number;
+  contactNotificationsEnqueued?: number;
+  contactsAttempted?: number;
 };
 
 export function listCareContacts(patientId: string) {

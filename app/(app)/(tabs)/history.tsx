@@ -55,16 +55,12 @@ function parseIso(iso: string) {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
-function dayCellStyle(day: DiaryCalendarDay | undefined, c: ThemeColors) {
-  if (!day) return { bg: c.soft, fg: c.mutedSoft, border: c.line };
+function dayStatusDot(day: DiaryCalendarDay | undefined, c: ThemeColors) {
+  if (!day) return null;
   const status = day.fillStatus as DiaryFillStatus;
-  if (status === "COMPLETE") {
-    return { bg: c.tealSoft, fg: c.tealDark, border: day.late ? c.red : c.teal };
-  }
-  if (status === "PARTIAL") {
-    return { bg: c.amberSoft, fg: c.amberDark, border: day.late ? c.red : c.amber };
-  }
-  return { bg: c.redSoft, fg: c.red, border: c.red };
+  if (status === "COMPLETE") return day.late ? c.red : c.teal;
+  if (status === "PARTIAL") return day.late ? c.red : c.amber;
+  return c.red;
 }
 
 function StatusDot({ kind }: { kind: FillKind }) {
@@ -77,7 +73,7 @@ function StatusDot({ kind }: { kind: FillKind }) {
       style={[styles.statusDot, { backgroundColor: style.bg, borderColor: style.border }]}
       accessibilityLabel={style.label}
     >
-      <Icon size={14} color={style.fg} strokeWidth={2.5} />
+      <Icon size={14} color={style.border} strokeWidth={2.5} />
     </View>
   );
 }
@@ -127,22 +123,24 @@ export default function HistoryScreen() {
     tab === "crises" ? "CRISIS" : tab === "intercorrencias" ? "INTERCURRENCE" : undefined;
 
   const historyQuery = useQuery({
-    queryKey: ["diary-history", patientId, tab, outcomeFilter],
+    queryKey: ["diary-history", patientId, tab, outcomeFilter, bounds.from, bounds.to],
     queryFn: () =>
       getDiaryHistory(patientId!, {
-        from: calendarQuery.data?.patientSince,
+        from: bounds.from,
+        to: bounds.to,
         outcomeCode: outcomeFilter,
       }),
     enabled: !!patientId && (tab === "geral" || tab === "crises" || tab === "intercorrencias"),
   });
 
   const medsHistoryQuery = useQuery({
-    queryKey: ["diary-history", patientId, "MEDICATION_*"],
+    queryKey: ["diary-history", patientId, "MEDICATION_*", bounds.from, bounds.to],
     queryFn: async () => {
+      const range = { from: bounds.from, to: bounds.to };
       const [adhoc, outcome, change] = await Promise.all([
-        getDiaryHistory(patientId!, { outcomeCode: "MEDICATION_ADHOC" }),
-        getDiaryHistory(patientId!, { outcomeCode: "MEDICATION_OUTCOME" }),
-        getDiaryHistory(patientId!, { outcomeCode: "MEDICATION_CHANGE" }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_ADHOC" }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_OUTCOME" }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_CHANGE" }),
       ]);
       return {
         items: [...adhoc.items, ...outcome.items, ...change.items].sort((a, b) =>
@@ -416,40 +414,16 @@ export default function HistoryScreen() {
 
             <View style={styles.legend}>
               <View style={styles.legendItem}>
-                <View
-                  style={[
-                    styles.legendDot,
-                    { backgroundColor: colors.tealSoft, borderColor: colors.teal },
-                  ]}
-                />
+                <View style={[styles.legendDot, { backgroundColor: colors.teal }]} />
                 <Text style={styles.legendText}>Tudo</Text>
               </View>
               <View style={styles.legendItem}>
-                <View
-                  style={[
-                    styles.legendDot,
-                    { backgroundColor: colors.amberSoft, borderColor: colors.amber },
-                  ]}
-                />
+                <View style={[styles.legendDot, { backgroundColor: colors.amber }]} />
                 <Text style={styles.legendText}>Parcial</Text>
               </View>
               <View style={styles.legendItem}>
-                <View
-                  style={[
-                    styles.legendDot,
-                    { backgroundColor: colors.redSoft, borderColor: colors.red },
-                  ]}
-                />
-                <Text style={styles.legendText}>Sem registro</Text>
-              </View>
-              <View style={styles.legendItem}>
-                <View
-                  style={[
-                    styles.legendDot,
-                    { backgroundColor: colors.card, borderColor: colors.red },
-                  ]}
-                />
-                <Text style={styles.legendText}>Com atraso</Text>
+                <View style={[styles.legendDot, { backgroundColor: colors.red }]} />
+                <Text style={styles.legendText}>Sem registro / atraso</Text>
               </View>
             </View>
 
@@ -469,10 +443,8 @@ export default function HistoryScreen() {
                 const afterToday = cell.iso > today;
                 const disabled = beforeSince || afterToday;
                 const day = byDate.get(cell.iso);
-                const tone = disabled
-                  ? { bg: colors.soft, fg: colors.mutedSoft, border: "transparent" }
-                  : dayCellStyle(day, colors);
                 const selected = cell.iso === focusDate;
+                const statusColor = disabled ? null : dayStatusDot(day, colors);
                 return (
                   <Pressable
                     key={cell.iso}
@@ -480,7 +452,7 @@ export default function HistoryScreen() {
                     style={[
                       styles.dayCell,
                       styles.dayBtn,
-                      { backgroundColor: tone.bg, borderColor: tone.border },
+                      disabled && styles.dayBtnDisabled,
                       (cell.iso === today || selected) && styles.dayToday,
                     ]}
                     onPress={() => {
@@ -489,8 +461,26 @@ export default function HistoryScreen() {
                       router.push({ pathname: "/(app)/day", params: { date: cell.iso! } });
                     }}
                   >
-                    <Text style={[styles.dayNum, { color: tone.fg }]}>{cell.dayNum}</Text>
-                    {day?.late && !disabled ? <View style={styles.lateMark} /> : null}
+                    {statusColor ? (
+                      <View
+                        style={[styles.statusMark, { backgroundColor: statusColor }]}
+                        accessibilityLabel={
+                          day?.fillStatus === "COMPLETE"
+                            ? "Completo"
+                            : day?.fillStatus === "PARTIAL"
+                              ? "Parcial"
+                              : "Pendente"
+                        }
+                      />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.dayNum,
+                        { color: disabled ? colors.mutedSoft : colors.textStrong },
+                      ]}
+                    >
+                      {cell.dayNum}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -573,7 +563,7 @@ function makeStyles(c: ThemeColors) {
   },
   legend: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 10 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
-  legendDot: { width: 12, height: 12, borderRadius: 4, borderWidth: 1.5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 10, color: c.muted },
   weekRow: { flexDirection: "row", marginBottom: 6 },
   weekHead: {
@@ -587,20 +577,26 @@ function makeStyles(c: ThemeColors) {
   dayCell: { width: "14.28%", aspectRatio: 1, padding: 2 },
   dayBtn: {
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
+  },
+  dayBtnDisabled: {
+    backgroundColor: c.soft,
+    borderColor: "transparent",
   },
   dayToday: { borderWidth: 2, borderColor: c.primary },
-  dayNum: { fontSize: 12, fontWeight: "700" },
-  lateMark: {
+  dayNum: { fontSize: 13, fontWeight: "700" },
+  statusMark: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: c.red,
+    top: 5,
+    right: 5,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   calHint: { fontSize: 10, color: c.muted, marginTop: 8, textAlign: "center" },
   modalBackdrop: {

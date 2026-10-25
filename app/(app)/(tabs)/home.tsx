@@ -83,8 +83,8 @@ export default function HomeScreen() {
         router.replace("/(app)/children");
         return;
       }
-      const missing = patientQuery.data?.missingFields ?? [];
-      if (patientQuery.data && missing.length > 0) {
+      const p = patientQuery.data;
+      if (p && (p.profileStatus === "PENDING_CAREGIVER" || (p.missingFields?.length ?? 0) > 0)) {
         router.replace({ pathname: "/(app)/complete-profile", params: { patientId } });
       }
     }, [patientId, patientQuery.data]),
@@ -172,7 +172,7 @@ export default function HomeScreen() {
                 : "Registro diário"
             }
             onPress={() => router.push("/(app)/(tabs)/daily")}
-            icon={<Moon size={20} color="#fff" />}
+            icon={<Moon size={20} color={colors.primary} />}
           />
           <ActionCard
             title="Lembretes"
@@ -198,7 +198,7 @@ export default function HomeScreen() {
             tone="red"
             title="Alerta de crise"
             onPress={() => router.push("/(app)/crisis")}
-            icon={<TriangleAlert size={20} color="#fff" />}
+            icon={<TriangleAlert size={20} color={colors.red} />}
           />
           <ActionCard
             title="Rede de cuidado"

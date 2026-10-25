@@ -653,28 +653,60 @@ export function ActionCard({
   badge?: string | number;
   chevron?: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useUiStyles();
   const brand = tone === "purple" || tone === "primary";
   const filled = brand || tone === "red";
+  // Dark: lavagem + borda (menos bloco saturado); light: preenchimento sólido.
+  const brandFill = isDark
+    ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 1 }
+    : { backgroundColor: colors.primary, borderWidth: 0 };
+  const redFill = isDark
+    ? { backgroundColor: colors.redSoft, borderColor: colors.red, borderWidth: 1 }
+    : { backgroundColor: colors.red, borderWidth: 0 };
+  const filledTitle = isDark
+    ? brand
+      ? colors.primaryDark
+      : colors.red
+    : colors.onPrimary;
+  const filledSub = isDark
+    ? brand
+      ? colors.primaryMuted
+      : `${colors.red}cc`
+    : `${colors.onPrimary}cc`;
   return (
     <Pressable
       onPress={onPress}
       style={[
         styles.actionCard,
-        brand && { backgroundColor: colors.primary, borderWidth: 0 },
-        tone === "red" && { backgroundColor: colors.red, borderWidth: 0 },
+        brand && brandFill,
+        tone === "red" && redFill,
         tone === "incident" && styles.incidentCard,
       ]}
     >
-      {icon ? <View style={styles.actionIcon}>{icon}</View> : null}
+      {icon ? (
+        <View
+          style={[
+            styles.actionIcon,
+            brand && {
+              backgroundColor: isDark ? colors.card : `${colors.onPrimary}ee`,
+            },
+            tone === "red" && {
+              backgroundColor: isDark ? colors.card : colors.redSoft,
+            },
+            tone === "incident" && { backgroundColor: colors.card },
+          ]}
+        >
+          {icon}
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
-        <Text style={[styles.actionTitle, filled && { color: colors.onPrimary }]}>{title}</Text>
+        <Text style={[styles.actionTitle, filled && { color: filledTitle }]}>{title}</Text>
         {subtitle ? (
           <Text
             style={[
               styles.actionSub,
-              filled && { color: `${colors.onPrimary}cc` },
+              filled && { color: filledSub },
               tone === "incident" && { color: colors.amberDark },
             ]}
           >

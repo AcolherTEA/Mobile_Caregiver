@@ -120,13 +120,19 @@ export default function DiaryFillScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const { outcomeCode, adhoc, date: dateParam } = useLocalSearchParams<{
+  const { outcomeCode, adhoc, date: dateParam, patientId: patientParam } = useLocalSearchParams<{
     outcomeCode: string;
     adhoc?: string;
     date?: string;
+    patientId?: string;
   }>();
   const isAdhoc = adhoc === "1";
-  const patientId = usePatientStore((s) => s.selectedPatientId);
+  const selectedId = usePatientStore((s) => s.selectedPatientId);
+  const setSelected = usePatientStore((s) => s.setSelectedPatientId);
+  const patientId = (typeof patientParam === "string" ? patientParam : null) || selectedId;
+  useEffect(() => {
+    if (patientId && patientId !== selectedId) setSelected(patientId);
+  }, [patientId, selectedId, setSelected]);
   const queryClient = useQueryClient();
   const navigation = useNavigation();
   const targetDate = typeof dateParam === "string" && dateParam ? dateParam : undefined;

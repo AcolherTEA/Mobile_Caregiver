@@ -1,6 +1,6 @@
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState, useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage, fetchRequiredTerms, registerCaregiver } from "../../src/api/auth";
@@ -49,7 +49,10 @@ export default function SignupScreen() {
   useEffect(() => {
     fetchRequiredTerms("REGISTER")
       .then(setTerms)
-      .catch(() => setTerms([]));
+      .catch(() => {
+        setTerms([]);
+        setError("Não foi possível carregar os termos. Verifique a conexão e tente de novo.");
+      });
   }, []);
 
   const finishSession = async (tokens: Parameters<typeof setSession>[0]) => {
@@ -58,8 +61,11 @@ export default function SignupScreen() {
     if (inviteToken) {
       try {
         await acceptCaregiverInvite(inviteToken);
-      } catch {
-        /* convite inválido não impede o uso */
+      } catch (err) {
+        Alert.alert(
+          "Convite",
+          `${authErrorMessage(err)} Sua conta foi criada; o vínculo com a criança pode ser tentado de novo depois.`,
+        );
       }
     }
     void registerPushTokenWithApi();

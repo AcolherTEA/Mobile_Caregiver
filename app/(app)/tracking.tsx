@@ -155,7 +155,7 @@ export default function TrackingScreen() {
         <Button
           label={saveMutation.isPending ? "Salvando…" : "Salvar monitors"}
           onPress={() => saveMutation.mutate()}
-          disabled={saveMutation.isPending || selected.size === 0}
+          disabled={saveMutation.isPending}
         />
       </View>
     </SafeAreaView>
