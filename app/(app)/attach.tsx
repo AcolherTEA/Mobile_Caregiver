@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
@@ -8,9 +9,13 @@ import { authErrorMessage } from "../../src/api/auth";
 import { deleteAttachment, listAttachments, uploadAttachment } from "../../src/api/attachments";
 import { Button, ErrorText, Loading, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function AttachScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
 
@@ -102,22 +107,25 @@ export default function AttachScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
   card: {
     borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    backgroundColor: "#FAF8FF",
+    borderColor: c.inputBorder,
+    backgroundColor: c.softBrand,
     borderRadius: 14,
     padding: 14,
     gap: 8,
   },
-  name: { fontWeight: "700", color: colors.textStrong },
-  meta: { fontSize: 11, color: colors.muted },
-  empty: { textAlign: "center", color: colors.muted, marginTop: 24 },
+  name: { fontWeight: "700", color: c.textStrong },
+  meta: { fontSize: 11, color: c.muted },
+  empty: { textAlign: "center", color: c.muted, marginTop: 24 },
 });
+}
+

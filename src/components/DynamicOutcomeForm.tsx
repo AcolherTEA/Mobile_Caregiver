@@ -1,8 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo } from "react";
+import { StyleSheet, Text, View } from "react-native";
 
 import type { DiaryField } from "../api/types";
-import { colors, space } from "../theme";
-import { Chip, Field } from "./ui";
+import { space, type ThemeColors } from "../theme";
+import { useTheme } from "../theme/ThemeProvider";
+import { Field, OptionSelect } from "./ui";
 
 export type AnswerValue = {
   text?: string;
@@ -35,6 +37,9 @@ function likertRange(field: DiaryField): number[] {
 }
 
 export function DynamicOutcomeForm({ questions, answers, onChange, disabled }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const setField = (code: string, value: AnswerValue) => {
     if (disabled) return;
     onChange({ ...answers, [code]: value });
@@ -78,46 +83,51 @@ export function DynamicOutcomeForm({ questions, answers, onChange, disabled }: P
                 ) : null}
 
                 {f.fieldType === "BOOLEAN" ? (
-                  <View style={styles.row}>
-                    <Chip
-                      label="Sim"
-                      selected={answers[f.code]?.boolValue === true}
-                      onPress={() => setField(f.code, { boolValue: true })}
-                    />
-                    <Chip
-                      label="Não"
-                      selected={answers[f.code]?.boolValue === false}
-                      onPress={() => setField(f.code, { boolValue: false })}
-                    />
-                  </View>
+                  <OptionSelect
+                    label=""
+                    placeholder="Sim ou não…"
+                    value={
+                      answers[f.code]?.boolValue === true
+                        ? "yes"
+                        : answers[f.code]?.boolValue === false
+                          ? "no"
+                          : undefined
+                    }
+                    options={[
+                      { value: "yes", label: "Sim" },
+                      { value: "no", label: "Não" },
+                    ]}
+                    onChange={(v) => setField(f.code, { boolValue: v === "yes" })}
+                    disabled={disabled}
+                  />
                 ) : null}
 
                 {f.fieldType === "LIKERT" ? (
-                  <View style={styles.likertWrap}>
-                    <View style={styles.likertLabels}>
-                      <Text style={styles.likertHint}>
-                        {f.likertMinLabel ?? String(f.likertMin ?? 1)}
-                      </Text>
-                      <Text style={styles.likertHint}>
-                        {f.likertMaxLabel ?? String(f.likertMax ?? 5)}
-                      </Text>
-                    </View>
-                    <View style={styles.row}>
-                      {likertRange(f).map((n) => {
-                        const on = answers[f.code]?.numberValue === n;
-                        return (
-                          <Pressable
-                            key={n}
-                            style={[styles.likertBtn, on && styles.likertOn]}
-                            onPress={() => setField(f.code, { numberValue: n })}
-                            disabled={disabled}
-                          >
-                            <Text style={[styles.likertText, on && styles.likertTextOn]}>{n}</Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
+                  <OptionSelect
+                    label=""
+                    placeholder={
+                      f.likertMinLabel && f.likertMaxLabel
+                        ? `${f.likertMinLabel} → ${f.likertMaxLabel}`
+                        : "Escolher nota…"
+                    }
+                    value={
+                      answers[f.code]?.numberValue != null
+                        ? String(answers[f.code]!.numberValue)
+                        : undefined
+                    }
+                    options={likertRange(f).map((n) => ({
+                      value: String(n),
+                      label: String(n),
+                      hint:
+                        n === (f.likertMin ?? 1)
+                          ? f.likertMinLabel ?? undefined
+                          : n === (f.likertMax ?? 5)
+                            ? f.likertMaxLabel ?? undefined
+                            : undefined,
+                    }))}
+                    onChange={(v) => setField(f.code, { numberValue: Number(v) })}
+                    disabled={disabled}
+                  />
                 ) : null}
 
                 {f.fieldType === "NUMBER" ? (
@@ -178,91 +188,76 @@ export function answersFromCard(questions: Array<{ fields: DiaryField[] }>): Ans
   return next;
 }
 
-const styles = StyleSheet.create({
-  wrap: { gap: 8 },
-  divider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginVertical: 18,
-    paddingHorizontal: 4,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: "#E4DAFF",
-  },
-  dividerJewel: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1.5,
-    borderColor: "#C9B8F5",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dividerDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.primary,
-  },
-  questionBlock: {
-    gap: 14,
-    backgroundColor: "#FAF8FF",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#EDE6FF",
-    padding: 16,
-  },
-  badge: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 6,
-    alignSelf: "flex-start",
-    backgroundColor: "#fff",
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: "#D9CBF8",
-  },
-  questionIndex: {
-    fontSize: 13,
-    fontWeight: "800",
-    color: colors.primary,
-  },
-  badgeLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#8B7FA8",
-  },
-  prompt: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: colors.textStrong,
-    letterSpacing: -0.35,
-    lineHeight: 28,
-  },
-  fieldBlock: { gap: 8 },
-  label: { fontSize: 13, fontWeight: "600", color: "#6F688E" },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  likertWrap: { gap: 8 },
-  likertLabels: { flexDirection: "row", justifyContent: "space-between" },
-  likertHint: { fontSize: 11, color: colors.muted },
-  likertBtn: {
-    minWidth: 48,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    backgroundColor: "#fff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  likertOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  likertText: { fontWeight: "700", fontSize: 16, color: colors.primary },
-  likertTextOn: { color: "#fff" },
-  textArea: { minHeight: 96, textAlignVertical: "top", backgroundColor: "#fff" },
-});
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    wrap: { gap: 8 },
+    divider: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginVertical: 18,
+      paddingHorizontal: 4,
+    },
+    dividerLine: {
+      flex: 1,
+      height: 1,
+      backgroundColor: c.line,
+    },
+    dividerJewel: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: c.primarySoft,
+      borderWidth: 1.5,
+      borderColor: c.inputBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dividerDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: c.primary,
+    },
+    questionBlock: {
+      gap: 14,
+      backgroundColor: c.softBrand,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.line,
+      padding: 16,
+    },
+    badge: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      alignSelf: "flex-start",
+      backgroundColor: c.card,
+      borderRadius: 20,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderWidth: 1,
+      borderColor: c.inputBorder,
+    },
+    questionIndex: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: c.primary,
+    },
+    badgeLabel: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: c.muted,
+    },
+    prompt: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: c.textStrong,
+      letterSpacing: -0.35,
+      lineHeight: 28,
+    },
+    fieldBlock: { gap: 8 },
+    label: { fontSize: 13, fontWeight: "600", color: c.muted },
+    textArea: { minHeight: 96, textAlignVertical: "top", backgroundColor: c.card },
+  });
+}

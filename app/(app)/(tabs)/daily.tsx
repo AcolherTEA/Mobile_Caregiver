@@ -1,11 +1,14 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import {
   CalendarDays,
   Check,
+  ChevronRight,
   Clock3,
   FileText,
   Moon,
+  Pill,
   Thermometer,
   TriangleAlert,
   Utensils,
@@ -15,9 +18,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard, listMonitors, listOutcomeCatalog } from "../../../src/api/diary";
 import { ActionCard, Button, SoftPanel } from "../../../src/components/ui";
-import { fillKind, fillStatusStyle, toneForOutcome, type FillKind } from "../../../src/outcomeVisuals";
+import { fillKind, fillStatusStyleFor, toneForOutcome, type FillKind } from "../../../src/outcomeVisuals";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { space, type ThemeColors } from "../../../src/theme";
+import { useTheme } from "../../../src/theme/ThemeProvider";
 
 function iconFor(code: string, name: string) {
   const key = `${code} ${name}`.toUpperCase();
@@ -30,7 +34,9 @@ function iconFor(code: string, name: string) {
 }
 
 function StatusBadge({ kind }: { kind: FillKind }) {
-  const config = fillStatusStyle[kind];
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const config = fillStatusStyleFor(colors)[kind];
   const Icon =
     kind === "complete" ? Check : kind === "partial" ? TriangleAlert : Clock3;
 
@@ -46,6 +52,10 @@ function StatusBadge({ kind }: { kind: FillKind }) {
 }
 
 export default function DailyScreen() {
+  const { colors, softTone } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const fillStyles = useMemo(() => fillStatusStyleFor(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
 
   const diaryQuery = useQuery({
@@ -93,55 +103,92 @@ export default function DailyScreen() {
           cadence: m.cadence,
         }));
 
+  const dailyTiles = tiles.filter((t) => t.cadence === "DAILY");
+  const weeklyTiles = tiles.filter((t) => t.cadence === "WEEKLY" || t.cadence === "MONTHLY");
+
   const todayLabel = new Date().toLocaleDateString("pt-BR", {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
 
+  const renderTile = (tile: (typeof tiles)[number]) => {
+    const Icon = iconFor(tile.outcomeCode, tile.outcomeName);
+    const tone = toneForOutcome(
+      "uiColor" in tile ? tile.uiColor : colorByCode.get(tile.outcomeCode),
+      tile.outcomeCode,
+      softTone,
+    );
+    const kind = fillKind(
+      "fillStatus" in tile ? tile.fillStatus : undefined,
+      "late" in tile ? Boolean(tile.late) : false,
+    );
+    return (
+      <Pressable
+        key={tile.outcomeCode}
+        style={[styles.tile, { backgroundColor: tone.bg }]}
+        onPress={() =>
+          router.push({
+            pathname: "/(app)/diary-fill",
+            params: { outcomeCode: tile.outcomeCode },
+          })
+        }
+        accessibilityHint={fillStyles[kind].label}
+      >
+        <View style={styles.tileTop}>
+          <Icon size={22} color={tone.fg} />
+          <StatusBadge kind={kind} />
+        </View>
+        <Text style={styles.tileTitle}>{tile.outcomeName}</Text>
+      </Pressable>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.intro}>
-          <Text style={styles.h2}>O que aconteceu hoje?</Text>
-          <Text style={styles.sub}>
-            {todayLabel.charAt(0).toUpperCase() + todayLabel.slice(1)}. Toque em um assunto — ele
-            abre já na primeira pergunta.
-          </Text>
+          <View style={styles.introRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.h2}>O que aconteceu hoje?</Text>
+            </View>
+            <View style={styles.dateBadge} accessibilityLabel={todayLabel}>
+              <Text style={styles.dateWeekday}>
+                {new Date()
+                  .toLocaleDateString("pt-BR", { weekday: "short" })
+                  .replace(".", "")
+                  .replace(/^./, (c) => c.toUpperCase())}
+              </Text>
+              <Text style={styles.dateDay}>{new Date().getDate()}</Text>
+            </View>
+          </View>
         </View>
 
-        <View style={styles.grid}>
-          {tiles.map((tile) => {
-            const Icon = iconFor(tile.outcomeCode, tile.outcomeName);
-            const tone = toneForOutcome(
-              "uiColor" in tile ? tile.uiColor : colorByCode.get(tile.outcomeCode),
-              tile.outcomeCode,
-            );
-            const kind = fillKind(
-              "fillStatus" in tile ? tile.fillStatus : undefined,
-              "late" in tile ? Boolean(tile.late) : false,
-            );
-            return (
-              <Pressable
-                key={tile.outcomeCode}
-                style={[styles.tile, { backgroundColor: tone.bg }]}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(app)/diary-fill",
-                    params: { outcomeCode: tile.outcomeCode },
-                  })
-                }
-                accessibilityHint={fillStatusStyle[kind].label}
-              >
-                <View style={styles.tileTop}>
-                  <Icon size={22} color={tone.fg} />
-                  <StatusBadge kind={kind} />
-                </View>
-                <Text style={styles.tileTitle}>{tile.outcomeName}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        {dailyTiles.length ? (
+          <>
+            <Text style={styles.sectionFirst}>Diários</Text>
+            <View style={styles.grid}>{dailyTiles.map(renderTile)}</View>
+          </>
+        ) : null}
+
+        {dailyTiles.length && weeklyTiles.length ? (
+          <View style={styles.cadenceDivider} accessibilityElementsHidden>
+            <View style={styles.cadenceDividerLine} />
+            <View style={styles.cadenceDividerJewel}>
+              <View style={styles.cadenceDividerDot} />
+            </View>
+            <View style={styles.cadenceDividerLine} />
+          </View>
+        ) : null}
+
+        {weeklyTiles.length ? (
+          <>
+            <Text style={dailyTiles.length ? styles.sectionBetween : styles.sectionFirst}>
+              Semanais
+            </Text>
+            <View style={styles.grid}>{weeklyTiles.map(renderTile)}</View>
+          </>
+        ) : null}
 
         {!tiles.length ? (
           <SoftPanel style={{ marginTop: 12 }}>
@@ -156,21 +203,40 @@ export default function DailyScreen() {
           </SoftPanel>
         ) : null}
 
+        <Text style={styles.section}>Medicações</Text>
+        <View style={{ gap: 8 }}>
+          <ActionCard
+            title="Medicações prescritas"
+            onPress={() => router.push("/(app)/medication-admin")}
+            icon={<Pill size={20} color={colors.primary} />}
+            chevron={<ChevronRight size={18} color={colors.muted} />}
+          />
+          <ActionCard
+            title="Medicação avulsa"
+            onPress={() =>
+              router.push({
+                pathname: "/(app)/diary-fill",
+                params: { outcomeCode: "MEDICATION_ADHOC", adhoc: "1" },
+              })
+            }
+            icon={<FileText size={20} color={colors.blue} />}
+            chevron={<ChevronRight size={18} color={colors.muted} />}
+          />
+        </View>
+
         <Text style={styles.section}>Quando algo sai do comum</Text>
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <ActionCard
             tone="red"
-            title="Crise"
-            subtitle="Avisar a rede agora ou registrar depois"
-            onPress={() => router.push("/(app)/crisis")}
-            icon={<TriangleAlert size={21} color="#fff" />}
+            title="Registrar crise"
+            onPress={() => router.push("/(app)/crisis-register")}
+            icon={<TriangleAlert size={20} color="#fff" />}
           />
           <ActionCard
             tone="incident"
             title="Intercorrência clínica"
-            subtitle="Febre, queda, vômito…"
             onPress={() => router.push("/(app)/incident")}
-            icon={<Thermometer size={21} color="#A56A00" />}
+            icon={<Thermometer size={20} color={colors.amberDark} />}
           />
         </View>
       </ScrollView>
@@ -178,29 +244,91 @@ export default function DailyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   scroll: {
     paddingHorizontal: space.lg,
-    paddingBottom: 48,
-    paddingTop: space.screenTop + 4,
+    paddingBottom: 32,
+    paddingTop: space.screenTop,
   },
-  intro: { marginBottom: 18 },
-  h2: { fontSize: 22, fontWeight: "700", color: colors.textStrong, letterSpacing: -0.4 },
-  sub: { fontSize: 13, color: colors.muted, marginTop: 8, lineHeight: 19 },
+  intro: { marginBottom: 16 },
+  introRow: { flexDirection: "row", alignItems: "center" },
+  h2: { fontSize: 22, fontWeight: "700", color: c.textStrong, letterSpacing: -0.4, lineHeight: 28 },
+  sub: { fontSize: 13, color: c.muted, marginTop: 8, lineHeight: 19 },
+  dateBadge: { alignItems: "center", minWidth: 48 },
+  dateWeekday: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: c.primaryDark,
+    letterSpacing: 0.2,
+    lineHeight: 14,
+  },
+  dateDay: {
+    fontSize: 32,
+    fontWeight: "800",
+    color: c.primary,
+    letterSpacing: -1,
+    lineHeight: 34,
+  },
   section: {
-    marginTop: 28,
-    marginBottom: 12,
+    marginTop: 24,
+    marginBottom: 10,
     fontSize: 13,
     fontWeight: "700",
-    color: colors.textStrong,
+    color: c.textStrong,
+    lineHeight: 18,
   },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  sectionFirst: {
+    marginTop: 4,
+    marginBottom: 10,
+    fontSize: 13,
+    fontWeight: "700",
+    color: c.textStrong,
+    lineHeight: 18,
+  },
+  sectionBetween: {
+    marginTop: 0,
+    marginBottom: 10,
+    fontSize: 13,
+    fontWeight: "700",
+    color: c.textStrong,
+    lineHeight: 18,
+  },
+  cadenceDivider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginVertical: 16,
+    paddingHorizontal: 4,
+  },
+  cadenceDividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: c.line,
+  },
+  cadenceDividerJewel: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: c.primarySoft,
+    borderWidth: 1,
+    borderColor: c.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cadenceDividerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: c.primary,
+  },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tile: {
-    width: "47.5%",
-    minHeight: 124,
-    borderRadius: 18,
-    padding: 14,
+    width: "47.8%",
+    minHeight: 104,
+    borderRadius: 16,
+    padding: 12,
     justifyContent: "space-between",
   },
   tileTop: {
@@ -209,12 +337,20 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   badge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  tileTitle: { color: "#211934", fontWeight: "700", fontSize: 15, marginTop: 18, lineHeight: 20 },
+  tileTitle: {
+    color: c.textStrong,
+    fontWeight: "600",
+    fontSize: 14,
+    marginTop: 12,
+    lineHeight: 18,
+  },
 });
+}
+

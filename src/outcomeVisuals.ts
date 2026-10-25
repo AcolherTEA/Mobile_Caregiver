@@ -1,38 +1,50 @@
 import type { DiaryFillStatus } from "./api/types";
-import { colors, softTone } from "./theme";
+import {
+  softTone as lightSoftTone,
+  type SoftToneMap,
+  type ThemeColors,
+  lightColors,
+} from "./theme";
 
 export type FillKind = "complete" | "partial" | "pending" | "late";
 
-/** Status visual unificado: verde / amarelo / vermelho. */
-export const fillStatusStyle: Record<
+export type FillStatusStyle = Record<
   FillKind,
   { bg: string; border: string; fg: string; label: string }
-> = {
-  complete: {
-    bg: "#E6F7F3",
-    border: "#9AD9CB",
-    fg: colors.tealDark,
-    label: "Completo",
-  },
-  partial: {
-    bg: "#FFF6E5",
-    border: "#F0D29A",
-    fg: colors.amberDark,
-    label: "Incompleto",
-  },
-  pending: {
-    bg: "#FFF0F1",
-    border: "#F0B8BC",
-    fg: colors.red,
-    label: "Pendente",
-  },
-  late: {
-    bg: "#FFF0F1",
-    border: "#F0B8BC",
-    fg: colors.red,
-    label: "Em atraso",
-  },
-};
+>;
+
+/** Status visual unificado: verde / amarelo / vermelho — tema atual. */
+export function fillStatusStyleFor(c: ThemeColors): FillStatusStyle {
+  return {
+    complete: {
+      bg: c.tealSoft,
+      border: c.teal,
+      fg: c.tealDark,
+      label: "Completo",
+    },
+    partial: {
+      bg: c.amberSoft,
+      border: c.amber,
+      fg: c.amberDark,
+      label: "Incompleto",
+    },
+    pending: {
+      bg: c.redSoft,
+      border: c.red,
+      fg: c.red,
+      label: "Pendente",
+    },
+    late: {
+      bg: c.redSoft,
+      border: c.red,
+      fg: c.red,
+      label: "Em atraso",
+    },
+  };
+}
+
+/** @deprecated Prefer fillStatusStyleFor(useTheme().colors) */
+export const fillStatusStyle: FillStatusStyle = fillStatusStyleFor(lightColors);
 
 export function fillKind(status?: string | null, late?: boolean): FillKind {
   if (status === "COMPLETE") return "complete";
@@ -47,6 +59,7 @@ const FALLBACK_BY_CODE: Record<string, string> = {
   GI: "green",
   SOCIAL_COMMUNICATION: "blue",
   MEDICATION_OUTCOME: "indigo",
+  MEDICATION_ADHOC: "indigo",
   MEDICATION_CHANGE: "purple",
   THERAPY: "blue",
   SCHOOL_SUPPORT: "purple",
@@ -55,11 +68,15 @@ const FALLBACK_BY_CODE: Record<string, string> = {
 };
 
 /** Resolve tom de UI a partir de uiColor da API (com fallback por código). */
-export function toneForOutcome(uiColor?: string | null, outcomeCode?: string) {
+export function toneForOutcome(
+  uiColor?: string | null,
+  outcomeCode?: string,
+  toneMap: SoftToneMap = lightSoftTone,
+) {
   const key = (uiColor || FALLBACK_BY_CODE[(outcomeCode ?? "").toUpperCase()] || "purple")
     .trim()
     .toLowerCase();
-  return softTone[key] ?? softTone.purple;
+  return toneMap[key] ?? toneMap.purple ?? toneMap.primary;
 }
 
 export function cadenceLabel(cadence?: string) {
@@ -88,6 +105,10 @@ export function formatPeriod(start?: string, end?: string) {
   return `${fmt(start)} → ${fmt(end)}`;
 }
 
-export function friendlyFillStatus(status?: DiaryFillStatus | string | null, late?: boolean) {
-  return fillStatusStyle[fillKind(status, late)].label;
+export function friendlyFillStatus(
+  status?: DiaryFillStatus | string | null,
+  late?: boolean,
+  c: ThemeColors = lightColors,
+) {
+  return fillStatusStyleFor(c)[fillKind(status, late)].label;
 }

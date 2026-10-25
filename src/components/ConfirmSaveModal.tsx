@@ -1,6 +1,8 @@
+import { useMemo } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radius, space } from "../theme";
+import { radius, space, type ThemeColors } from "../theme";
+import { useTheme } from "../theme/ThemeProvider";
 import { Button } from "./ui";
 
 type Props = {
@@ -22,6 +24,9 @@ export function ConfirmSaveModal({
   onDiscard,
   onCancel,
 }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <Pressable style={styles.overlay} onPress={onCancel}>
@@ -45,33 +50,35 @@ export function ConfirmSaveModal({
   );
 }
 
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "#1A1428AA",
-    justifyContent: "center",
-    padding: space.lg,
-  },
-  card: {
-    backgroundColor: "#fff",
-    borderRadius: radius.lg,
-    padding: 22,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: "#E4DAFF",
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: colors.textStrong,
-    letterSpacing: -0.3,
-  },
-  message: {
-    fontSize: 13,
-    color: colors.muted,
-    lineHeight: 19,
-  },
-  actions: { gap: 10, marginTop: 8 },
-  cancel: { alignItems: "center", paddingVertical: 10 },
-  cancelText: { color: colors.primary, fontWeight: "600", fontSize: 13 },
-});
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    overlay: {
+      flex: 1,
+      backgroundColor: c.overlay,
+      justifyContent: "center",
+      padding: space.lg,
+    },
+    card: {
+      backgroundColor: c.card,
+      borderRadius: radius.lg,
+      padding: 22,
+      gap: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    title: {
+      fontSize: 18,
+      fontWeight: "700",
+      color: c.textStrong,
+      letterSpacing: -0.3,
+    },
+    message: {
+      fontSize: 13,
+      color: c.muted,
+      lineHeight: 19,
+    },
+    actions: { gap: 10, marginTop: 8 },
+    cancel: { alignItems: "center", paddingVertical: 10 },
+    cancelText: { color: c.primary, fontWeight: "600", fontSize: 13 },
+  });
+}

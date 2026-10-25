@@ -1,21 +1,324 @@
 import type React from "react";
 import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import {
   ActivityIndicator,
+  Dimensions,
+  Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type StyleProp,
   type TextInputProps,
   type ViewProps,
+  type ViewStyle,
 } from "react-native";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft, Check, ChevronDown } from "lucide-react-native";
 
-import { colors, font, radius, softTone, space } from "../theme";
+import {
+  BRAZIL_STATE_OPTIONS,
+  municipalityOptionsForUf,
+} from "../data/brazilLocations";
+import { maskDateBr, maskPhoneBr } from "../lib/masks";
+import { useTheme } from "../theme/ThemeProvider";
+import { font, radius, space, type SoftToneMap, type ThemeColors } from "../theme";
+
+export type SelectOption<T extends string = string> = {
+  value: T;
+  label: string;
+  hint?: string;
+};
+
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: c.bg,
+      paddingHorizontal: space.lg,
+      paddingTop: space.screenTop,
+    },
+    title: {
+      fontSize: font.title,
+      fontWeight: "700",
+      color: c.text,
+      letterSpacing: -0.8,
+      lineHeight: 30,
+    },
+    h2: {
+      fontSize: font.h2,
+      fontWeight: "700",
+      color: c.text,
+      letterSpacing: -0.5,
+    },
+    muted: {
+      fontSize: font.body,
+      color: c.muted,
+      lineHeight: 18,
+    },
+    eyebrow: {
+      textTransform: "uppercase",
+      fontSize: 12,
+      letterSpacing: 0.8,
+      lineHeight: 18,
+      color: c.mutedSoft,
+      fontWeight: "700",
+      marginTop: 24,
+      marginBottom: 10,
+      paddingTop: 2,
+      paddingBottom: 2,
+      // RN Web: Text default overflow:hidden corta o topo das letras
+      overflow: "visible",
+    },
+    card: {
+      backgroundColor: c.card,
+      borderRadius: radius.lg,
+      padding: space.md,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    softPanel: {
+      backgroundColor: c.soft,
+      borderRadius: 16,
+      padding: 16,
+    },
+    button: {
+      minHeight: 48,
+      borderRadius: radius.md,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: 8,
+    },
+    buttonSecondary: {
+      backgroundColor: c.card,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    buttonText: {
+      color: c.onPrimary,
+      fontWeight: "700",
+      fontSize: 14,
+    },
+    buttonTextSecondary: {
+      color: c.primary,
+      fontWeight: "600",
+    },
+    field: { gap: 8, marginTop: 16 },
+    label: {
+      fontSize: 13,
+      color: c.muted,
+      fontWeight: "600",
+      lineHeight: 20,
+      marginBottom: 4,
+      paddingTop: 2,
+      paddingBottom: 2,
+      overflow: "visible",
+    },
+    input: {
+      backgroundColor: c.inputBg,
+      borderWidth: 1.5,
+      borderColor: c.inputBorder,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 14,
+      fontSize: 14,
+      color: c.text,
+    },
+    error: { color: c.red, fontSize: 12, marginTop: 8 },
+    loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: c.bg },
+    pageHeading: {
+      flexDirection: "row",
+      gap: 8,
+      alignItems: "center",
+      marginBottom: 24,
+      marginTop: space.screenTop,
+    },
+    pageHeadingRight: { marginLeft: 8, flexShrink: 0 },
+    iconBtn: { padding: 4, marginLeft: -2 },
+    pageTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.5, color: c.text },
+    pageSub: { fontSize: 12, marginTop: 4, color: c.muted, lineHeight: 16 },
+    avatar: { alignItems: "center", justifyContent: "center", flexShrink: 0 },
+    actionCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 14,
+      paddingHorizontal: 14,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.line,
+      minHeight: 56,
+      backgroundColor: c.card,
+    },
+    incidentCard: { borderColor: c.amber, backgroundColor: c.amberSoft },
+    actionIcon: {
+      height: 36,
+      width: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: c.primarySoft,
+    },
+    actionTitle: { fontSize: 15, fontWeight: "600", letterSpacing: -0.2, color: c.textStrong },
+    actionSub: { fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },
+    badge: {
+      backgroundColor: c.red,
+      borderRadius: 12,
+      height: 22,
+      width: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badgeText: { color: c.onPrimary, fontSize: 10, fontWeight: "700" },
+    chip: {
+      borderWidth: 1.5,
+      borderColor: c.inputBorder,
+      borderRadius: radius.pill,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      backgroundColor: c.inputBg,
+      minHeight: 40,
+    },
+    chipOn: { backgroundColor: c.primary, borderColor: c.primary },
+    chipText: { fontSize: 12, fontWeight: "600", color: c.muted },
+    selectWrap: { gap: 8, marginTop: 8, overflow: "visible" },
+    selectBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      borderWidth: 1,
+      borderColor: c.inputBorder,
+      borderRadius: 14,
+      backgroundColor: c.inputBg,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      minHeight: 48,
+    },
+    selectValue: { flex: 1, fontSize: 14, fontWeight: "600", color: c.textStrong },
+    selectPlaceholder: { color: c.mutedSoft, fontWeight: "500" },
+    selectOverlay: {
+      flex: 1,
+      backgroundColor: c.overlay,
+      justifyContent: "center",
+      padding: 24,
+    },
+    selectModal: {
+      backgroundColor: c.card,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderColor: c.line,
+      padding: 16,
+      maxHeight: "78%",
+      width: "100%",
+      maxWidth: 420,
+      alignSelf: "center",
+    },
+    selectModalTitle: {
+      fontSize: 17,
+      fontWeight: "700",
+      color: c.textStrong,
+      marginBottom: 4,
+    },
+    selectModalHint: { fontSize: 12, color: c.muted, marginBottom: 8 },
+    selectSearch: {
+      borderWidth: 1.5,
+      borderColor: c.line,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 14,
+      color: c.textStrong,
+      backgroundColor: c.soft,
+      marginBottom: 10,
+    },
+    selectList: { maxHeight: 360 },
+    selectRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderColor: "transparent",
+      marginBottom: 8,
+      backgroundColor: c.soft,
+    },
+    selectRowOn: { borderColor: c.primary, backgroundColor: c.primarySoft },
+    selectRowLabel: { fontSize: 14, fontWeight: "600", color: c.text },
+    selectRowLabelOn: { color: c.primaryDark },
+    selectRowHint: { fontSize: 12, color: c.muted, marginTop: 2 },
+    selectDone: {
+      marginTop: 8,
+      alignItems: "center",
+      paddingVertical: 12,
+      borderRadius: 14,
+      backgroundColor: c.primarySoft,
+    },
+    selectDoneText: { color: c.primary, fontWeight: "700", fontSize: 14 },
+    sheetOverlay: {
+      flex: 1,
+      backgroundColor: c.overlay,
+      justifyContent: "flex-end",
+    },
+    sheet: {
+      backgroundColor: c.card,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
+      paddingHorizontal: 24,
+      paddingTop: 32,
+      paddingBottom: 32,
+      maxHeight: "90%",
+    },
+    sheetHandle: {
+      position: "absolute",
+      top: 12,
+      alignSelf: "center",
+      left: "50%",
+      marginLeft: -22,
+      width: 44,
+      height: 4,
+      borderRadius: 4,
+      backgroundColor: c.line,
+    },
+    sheetTitle: { fontSize: 22, fontWeight: "700", marginBottom: 8, color: c.text },
+    divider: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 24 },
+    dividerLine: { flex: 1, height: 1, backgroundColor: c.line },
+    dividerText: { fontSize: 11, color: c.muted },
+    selectionBox: {
+      width: 20,
+      height: 20,
+      borderWidth: 1,
+      borderColor: c.inputBorder,
+      borderRadius: 6,
+    },
+    selectionBoxOn: { backgroundColor: c.primary, borderColor: c.primary },
+  });
+}
+
+function useUiStyles() {
+  const { colors } = useTheme();
+  return useMemo(() => makeStyles(colors), [colors]);
+}
 
 export function Screen({ children, style, ...rest }: ViewProps) {
+  const styles = useUiStyles();
   return (
     <View style={[styles.screen, style]} {...rest}>
       {children}
@@ -24,22 +327,31 @@ export function Screen({ children, style, ...rest }: ViewProps) {
 }
 
 export function Title({ children, style }: { children: React.ReactNode; style?: object }) {
+  const styles = useUiStyles();
   return <Text style={[styles.title, style]}>{children}</Text>;
 }
 
 export function H2({ children }: { children: React.ReactNode }) {
+  const styles = useUiStyles();
   return <Text style={styles.h2}>{children}</Text>;
 }
 
 export function Muted({ children, style }: { children: React.ReactNode; style?: object }) {
+  const styles = useUiStyles();
   return <Text style={[styles.muted, style]}>{children}</Text>;
 }
 
 export function Eyebrow({ children, style }: { children: React.ReactNode; style?: object }) {
-  return <Text style={[styles.eyebrow, style]}>{children}</Text>;
+  const styles = useUiStyles();
+  return (
+    <Text style={[styles.eyebrow, style]} accessibilityRole="header">
+      {children}
+    </Text>
+  );
 }
 
 export function Card({ children, style, ...rest }: ViewProps) {
+  const styles = useUiStyles();
   return (
     <View style={[styles.card, style]} {...rest}>
       {children}
@@ -48,6 +360,7 @@ export function Card({ children, style, ...rest }: ViewProps) {
 }
 
 export function SoftPanel({ children, style, ...rest }: ViewProps) {
+  const styles = useUiStyles();
   return (
     <View style={[styles.softPanel, style]} {...rest}>
       {children}
@@ -55,14 +368,14 @@ export function SoftPanel({ children, style, ...rest }: ViewProps) {
   );
 }
 
-type BtnTone = "purple" | "teal" | "red" | "amber" | "blue";
+type BtnTone = "purple" | "primary" | "teal" | "red" | "amber" | "blue";
 
 export function Button({
   label,
   onPress,
   disabled,
   secondary,
-  tone = "purple",
+  tone = "primary",
   children,
 }: {
   label?: string;
@@ -72,6 +385,8 @@ export function Button({
   tone?: BtnTone;
   children?: React.ReactNode;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   const toneBg =
     tone === "teal"
       ? colors.teal
@@ -108,25 +423,152 @@ export function Button({
   );
 }
 
-export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
+type TextInputRef = ComponentRef<typeof TextInput>;
+type ScrollViewRef = ComponentRef<typeof ScrollView>;
+
+type Measurable = {
+  measureInWindow: (
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ) => void;
+};
+
+type KeyboardFormApi = {
+  ensureVisible: (target: Measurable | null) => void;
+};
+
+const KeyboardFormContext = createContext<KeyboardFormApi | null>(null);
+
+function useKeyboardAwareInput() {
+  const api = useContext(KeyboardFormContext);
+  const inputRef = useRef<TextInputRef>(null);
+  const bringIntoView = useCallback(() => {
+    const node = inputRef.current as unknown as Measurable | null;
+    api?.ensureVisible(node);
+    // Android: teclado ainda está animando no primeiro foco.
+    if (api) {
+      setTimeout(() => api.ensureVisible(node), 120);
+      setTimeout(() => api.ensureVisible(inputRef.current as unknown as Measurable | null), 320);
+    }
+  }, [api]);
+  return { inputRef, bringIntoView };
+}
+
+export function Field({
+  label,
+  style,
+  onFocus,
+  ...props
+}: TextInputProps & { label: string }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const { inputRef, bringIntoView } = useKeyboardAwareInput();
   return (
     <View style={[styles.field, !label ? { marginTop: 0 } : null]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? (
+        <View style={{ overflow: "visible", paddingVertical: 2 }}>
+          <Text style={styles.label}>{label}</Text>
+        </View>
+      ) : null}
       <TextInput
-        placeholderTextColor="#8B7FA8"
+        ref={inputRef}
+        placeholderTextColor={colors.mutedSoft}
         style={[styles.input, style]}
         {...props}
+        onFocus={(e) => {
+          onFocus?.(e);
+          bringIntoView();
+        }}
+      />
+    </View>
+  );
+}
+
+/** Campo de data com máscara `DD/MM/AAAA` (valor controlado já mascarado). */
+export function DateField({
+  label,
+  value,
+  onChangeText,
+  editable = true,
+  hint,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (masked: string) => void;
+  editable?: boolean;
+  hint?: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const { inputRef, bringIntoView } = useKeyboardAwareInput();
+  return (
+    <View style={styles.field}>
+      <View style={{ overflow: "visible", paddingVertical: 2 }}>
+        <Text style={styles.label}>{label}</Text>
+      </View>
+      <TextInput
+        ref={inputRef}
+        value={value}
+        onChangeText={(raw) => onChangeText(maskDateBr(raw))}
+        placeholder="DD/MM/AAAA"
+        placeholderTextColor={colors.mutedSoft}
+        keyboardType="number-pad"
+        maxLength={10}
+        editable={editable}
+        style={[styles.input, !editable && { opacity: 0.55 }]}
+        accessibilityLabel={label}
+        accessibilityHint={hint ?? "Dia, mês e ano"}
+        onFocus={bringIntoView}
+      />
+    </View>
+  );
+}
+
+/** Campo de telefone com máscara brasileira. */
+export function PhoneField({
+  label,
+  value,
+  onChangeText,
+  editable = true,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (masked: string) => void;
+  editable?: boolean;
+}) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const { inputRef, bringIntoView } = useKeyboardAwareInput();
+  return (
+    <View style={styles.field}>
+      <View style={{ overflow: "visible", paddingVertical: 2 }}>
+        <Text style={styles.label}>{label}</Text>
+      </View>
+      <TextInput
+        ref={inputRef}
+        value={value}
+        onChangeText={(raw) => onChangeText(maskPhoneBr(raw))}
+        placeholder="(85) 99999-9999"
+        placeholderTextColor={colors.mutedSoft}
+        keyboardType="phone-pad"
+        maxLength={15}
+        editable={editable}
+        style={[styles.input, !editable && { opacity: 0.55 }]}
+        accessibilityLabel={label}
+        onFocus={bringIntoView}
       />
     </View>
   );
 }
 
 export function ErrorText({ children }: { children?: string | null }) {
+  const styles = useUiStyles();
   if (!children) return null;
   return <Text style={styles.error}>{children}</Text>;
 }
 
 export function Loading() {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <View style={styles.loading}>
       <ActivityIndicator color={colors.primary} />
@@ -138,11 +580,15 @@ export function PageHeading({
   title,
   subtitle,
   onBack,
+  right,
 }: {
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  right?: React.ReactNode;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <View style={styles.pageHeading}>
       {onBack ? (
@@ -150,17 +596,18 @@ export function PageHeading({
           <ArrowLeft size={20} color={colors.text} />
         </Pressable>
       ) : null}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={styles.pageTitle}>{title}</Text>
         {subtitle ? <Text style={styles.pageSub}>{subtitle}</Text> : null}
       </View>
+      {right ? <View style={styles.pageHeadingRight}>{right}</View> : null}
     </View>
   );
 }
 
 export function Avatar({
   label,
-  tone = "purple",
+  tone = "primary",
   size = 45,
   round,
 }: {
@@ -169,7 +616,9 @@ export function Avatar({
   size?: number;
   round?: boolean;
 }) {
-  const t = softTone[tone] ?? softTone.purple;
+  const { softTone } = useTheme();
+  const styles = useUiStyles();
+  const t = softTone[tone] ?? softTone.primary;
   return (
     <View
       style={[
@@ -199,27 +648,36 @@ export function ActionCard({
   title: string;
   subtitle?: string;
   onPress: () => void;
-  tone?: "purple" | "red" | "default" | "incident";
+  tone?: "purple" | "primary" | "red" | "default" | "incident";
   icon?: React.ReactNode;
   badge?: string | number;
   chevron?: React.ReactNode;
 }) {
-  const filled = tone === "purple" || tone === "red";
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const brand = tone === "purple" || tone === "primary";
+  const filled = brand || tone === "red";
   return (
     <Pressable
       onPress={onPress}
       style={[
         styles.actionCard,
-        tone === "purple" && { backgroundColor: colors.primary, borderWidth: 0 },
+        brand && { backgroundColor: colors.primary, borderWidth: 0 },
         tone === "red" && { backgroundColor: colors.red, borderWidth: 0 },
         tone === "incident" && styles.incidentCard,
       ]}
     >
       {icon ? <View style={styles.actionIcon}>{icon}</View> : null}
       <View style={{ flex: 1 }}>
-        <Text style={[styles.actionTitle, filled && { color: "#fff" }]}>{title}</Text>
+        <Text style={[styles.actionTitle, filled && { color: colors.onPrimary }]}>{title}</Text>
         {subtitle ? (
-          <Text style={[styles.actionSub, filled && { color: "#ffffffcc" }, tone === "incident" && { color: "#B78019" }]}>
+          <Text
+            style={[
+              styles.actionSub,
+              filled && { color: `${colors.onPrimary}cc` },
+              tone === "incident" && { color: colors.amberDark },
+            ]}
+          >
             {subtitle}
           </Text>
         ) : null}
@@ -243,10 +701,297 @@ export function Chip({
   selected?: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
   return (
     <Pressable onPress={onPress} style={[styles.chip, selected && styles.chipOn]}>
-      <Text style={[styles.chipText, selected && { color: "#fff" }]}>{label}</Text>
+      <Text style={[styles.chipText, selected && { color: colors.onPrimary }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+export function OptionSelect<T extends string>({
+  label,
+  placeholder = "Selecionar…",
+  options,
+  value,
+  values,
+  onChange,
+  onChangeMany,
+  multiple = false,
+  disabled,
+  searchable = false,
+  searchPlaceholder = "Buscar…",
+}: {
+  label: string;
+  placeholder?: string;
+  options: Array<SelectOption<T>>;
+  value?: T | null;
+  values?: T[];
+  onChange?: (value: T) => void;
+  onChangeMany?: (values: T[]) => void;
+  multiple?: boolean;
+  disabled?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+}) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selectedSet = new Set(multiple ? (values ?? []) : value ? [value] : []);
+  const summary = multiple
+    ? options
+        .filter((o) => selectedSet.has(o.value))
+        .map((o) => o.label)
+        .join(", ")
+    : (options.find((o) => o.value === value)?.label ?? "");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!searchable || !q) return options;
+    return options.filter(
+      (o) =>
+        o.label.toLowerCase().includes(q) ||
+        o.value.toLowerCase().includes(q) ||
+        (o.hint?.toLowerCase().includes(q) ?? false),
+    );
+  }, [options, query, searchable]);
+
+  const toggle = (next: T) => {
+    if (multiple) {
+      const cur = new Set(values ?? []);
+      if (cur.has(next)) cur.delete(next);
+      else cur.add(next);
+      onChangeMany?.(Array.from(cur));
+      return;
+    }
+    onChange?.(next);
+    setOpen(false);
+    setQuery("");
+  };
+
+  const close = () => {
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <View style={styles.selectWrap}>
+      {label ? (
+        <View style={{ overflow: "visible", paddingVertical: 2 }}>
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
+      ) : null}
+      <Pressable
+        style={[styles.selectBtn, disabled && { opacity: 0.55 }]}
+        onPress={() => !disabled && setOpen(true)}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label || placeholder}
+      >
+        <Text
+          style={[styles.selectValue, !summary && styles.selectPlaceholder]}
+          numberOfLines={2}
+        >
+          {summary || placeholder}
+        </Text>
+        <ChevronDown size={18} color={colors.primary} />
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <View style={styles.selectOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+            accessibilityLabel="Fechar"
+          />
+          <View style={styles.selectModal}>
+            <Text style={styles.selectModalTitle}>{label || "Opções"}</Text>
+            {multiple ? (
+              <Text style={styles.selectModalHint}>Toque para marcar ou desmarcar</Text>
+            ) : null}
+            {searchable ? (
+              <TextInput
+                style={styles.selectSearch}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={searchPlaceholder}
+                placeholderTextColor={colors.mutedSoft}
+                autoCorrect={false}
+                autoCapitalize="none"
+                clearButtonMode="while-editing"
+              />
+            ) : null}
+            <ScrollView style={styles.selectList} keyboardShouldPersistTaps="handled">
+              {filtered.length === 0 ? (
+                <Text style={styles.selectModalHint}>Nenhuma opção encontrada</Text>
+              ) : (
+                filtered.map((opt) => {
+                  const on = selectedSet.has(opt.value);
+                  return (
+                    <Pressable
+                      key={opt.value}
+                      style={[styles.selectRow, on && styles.selectRowOn]}
+                      onPress={() => toggle(opt.value)}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.selectRowLabel, on && styles.selectRowLabelOn]}>
+                          {opt.label}
+                        </Text>
+                        {opt.hint ? <Text style={styles.selectRowHint}>{opt.hint}</Text> : null}
+                      </View>
+                      {on ? <Check size={18} color={colors.primary} strokeWidth={2.6} /> : null}
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+            <Pressable style={styles.selectDone} onPress={close}>
+              <Text style={styles.selectDoneText}>{multiple ? "Pronto" : "Fechar"}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+/** Estado (UF) + município do catálogo IBGE; só lista municípios da UF escolhida. */
+export function MunicipalityFields({
+  uf,
+  municipality,
+  onChangeUf,
+  onChangeMunicipality,
+  disabled,
+  required,
+}: {
+  uf: string;
+  municipality: string;
+  onChangeUf: (uf: string) => void;
+  onChangeMunicipality: (name: string) => void;
+  disabled?: boolean;
+  required?: boolean;
+}) {
+  const cityOptions = useMemo(() => municipalityOptionsForUf(uf), [uf]);
+  const star = required ? " *" : "";
+
+  return (
+    <View style={{ gap: 0 }}>
+      <OptionSelect
+        label={`Estado (UF)${star}`}
+        placeholder="Selecione o estado"
+        options={BRAZIL_STATE_OPTIONS}
+        value={uf || null}
+        onChange={(next) => {
+          onChangeUf(next);
+          onChangeMunicipality("");
+        }}
+        disabled={disabled}
+        searchable
+        searchPlaceholder="Buscar estado…"
+      />
+      <OptionSelect
+        label={`Município${star}`}
+        placeholder={uf ? "Selecione o município" : "Escolha o estado primeiro"}
+        options={cityOptions}
+        value={municipality || null}
+        onChange={onChangeMunicipality}
+        disabled={disabled || !uf}
+        searchable
+        searchPlaceholder="Buscar município…"
+      />
+    </View>
+  );
+}
+
+/**
+ * Formulário rolável: acrescenta padding do teclado e sobe o campo focado para ficar visível.
+ * `fill=false` para usar dentro de bottom sheet / altura intrínseca (evita colapsar no Android).
+ */
+export function KeyboardForm({
+  children,
+  contentContainerStyle,
+  style,
+  fill = true,
+}: {
+  children: React.ReactNode;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle>;
+  fill?: boolean;
+}) {
+  const scrollRef = useRef<ScrollViewRef>(null);
+  const scrollYRef = useRef(0);
+  const keyboardHeightRef = useRef(0);
+  const [keyboardPad, setKeyboardPad] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const onShow = Keyboard.addListener(showEvent, (e) => {
+      const h = e.endCoordinates.height;
+      keyboardHeightRef.current = h;
+      setKeyboardPad(h);
+    });
+    const onHide = Keyboard.addListener(hideEvent, () => {
+      keyboardHeightRef.current = 0;
+      setKeyboardPad(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
+
+  const ensureVisible = useCallback((target: Measurable | null) => {
+    if (!target || !scrollRef.current) return;
+    const kb = keyboardHeightRef.current;
+    // Sem altura ainda: ainda assim tenta um pouco para cima.
+    target.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const winH = Dimensions.get("window").height;
+      const margin = 20;
+      const visibleBottom = kb > 0 ? winH - kb - margin : winH * 0.55;
+      const fieldBottom = y + h;
+      if (fieldBottom <= visibleBottom) return;
+      const delta = fieldBottom - visibleBottom;
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, scrollYRef.current + delta),
+        animated: true,
+      });
+    });
+  }, []);
+
+  const api = useMemo(() => ({ ensureVisible }), [ensureVisible]);
+
+  return (
+    <KeyboardAvoidingView
+      style={[fill ? { flex: 1 } : null, style]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+    >
+      <KeyboardFormContext.Provider value={api}>
+        <ScrollView
+          ref={scrollRef}
+          style={fill ? { flex: 1 } : undefined}
+          contentContainerStyle={[
+            contentContainerStyle,
+            { paddingBottom: Math.max(48, keyboardPad + 32) },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          nestedScrollEnabled
+          showsVerticalScrollIndicator={false}
+          onScroll={(e) => {
+            scrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+        >
+          {children}
+        </ScrollView>
+      </KeyboardFormContext.Provider>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -261,20 +1006,37 @@ export function BottomSheet({
   children: React.ReactNode;
   title?: string;
 }) {
+  const styles = useUiStyles();
+  const sheetMax = Math.round(Dimensions.get("window").height * 0.9);
+  const bodyMax = Math.max(220, sheetMax - (title ? 88 : 56));
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.sheetOverlay} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.sheetHandle} />
-          {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
-          <ScrollView>{children}</ScrollView>
-        </Pressable>
-      </Pressable>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={styles.sheetOverlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <View style={[styles.sheet, { maxHeight: sheetMax }]}>
+            <View style={styles.sheetHandle} />
+            {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
+            <KeyboardForm
+              fill={false}
+              style={{ maxHeight: bodyMax }}
+              contentContainerStyle={{ paddingBottom: 28 }}
+            >
+              {children}
+            </KeyboardForm>
+          </View>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 export function Divider({ label = "ou com e-mail" }: { label?: string }) {
+  const styles = useUiStyles();
   return (
     <View style={styles.divider}>
       <View style={styles.dividerLine} />
@@ -285,181 +1047,9 @@ export function Divider({ label = "ou com e-mail" }: { label?: string }) {
 }
 
 export function SelectionBox({ checked }: { checked: boolean }) {
+  const styles = useUiStyles();
   return <View style={[styles.selectionBox, checked && styles.selectionBoxOn]} />;
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: space.lg,
-    paddingTop: space.screenTop,
-  },
-  title: {
-    fontSize: font.title,
-    fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.8,
-    lineHeight: 30,
-  },
-  h2: {
-    fontSize: font.h2,
-    fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.5,
-  },
-  muted: {
-    fontSize: font.body,
-    color: colors.muted,
-    lineHeight: 18,
-  },
-  eyebrow: {
-    textTransform: "uppercase",
-    fontSize: font.tiny,
-    letterSpacing: 1.25,
-    color: "#797093",
-    fontWeight: "700",
-    marginTop: 24,
-    marginBottom: 11,
-  },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: space.md,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  softPanel: {
-    backgroundColor: colors.soft,
-    borderRadius: 16,
-    padding: 15,
-  },
-  button: {
-    minHeight: 49,
-    borderRadius: radius.md,
-    paddingVertical: 13,
-    paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    flexDirection: "row",
-    gap: 9,
-  },
-  buttonSecondary: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  buttonText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  buttonTextSecondary: {
-    color: colors.primary,
-    fontWeight: "600",
-  },
-  field: { gap: 8, marginTop: 15 },
-  label: { fontSize: 11, color: "#6F688E", fontWeight: "600" },
-  input: {
-    backgroundColor: "#FAF8FF",
-    borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 14,
-    fontSize: 13,
-    color: "#292342",
-  },
-  error: { color: colors.red, fontSize: 12, marginTop: 8 },
-  loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg },
-  pageHeading: {
-    flexDirection: "row",
-    gap: 10,
-    alignItems: "center",
-    marginBottom: 22,
-    marginTop: space.screenTop,
-  },
-  iconBtn: { padding: 5, marginLeft: -2 },
-  pageTitle: { fontSize: 19, fontWeight: "700", letterSpacing: -0.5, color: colors.text },
-  pageSub: { fontSize: 11, marginTop: 4, color: colors.muted, lineHeight: 16 },
-  avatar: { alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  actionCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 13,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: colors.line,
-    minHeight: 70,
-    backgroundColor: "#fff",
-  },
-  incidentCard: { borderColor: "#FFBA40", backgroundColor: "#FFF9EF" },
-  actionIcon: {
-    height: 42,
-    width: 42,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.primarySoft,
-  },
-  actionTitle: { fontSize: 16, fontWeight: "700", letterSpacing: -0.35, color: colors.textStrong },
-  actionSub: { fontSize: 9, color: "#7E729B", marginTop: 2 },
-  badge: {
-    backgroundColor: "#E54656",
-    borderRadius: 11,
-    height: 21,
-    width: 21,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: { color: "#fff", fontSize: 10, fontWeight: "700" },
-  chip: {
-    borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    borderRadius: radius.pill,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    backgroundColor: "#FAF8FF",
-    minHeight: 39,
-  },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 11, fontWeight: "600", color: "#89819F" },
-  sheetOverlay: {
-    flex: 1,
-    backgroundColor: "#24202C36",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: "#fff",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 31,
-    paddingBottom: 32,
-    maxHeight: "90%",
-  },
-  sheetHandle: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    left: "50%",
-    marginLeft: -22,
-    width: 44,
-    height: 4,
-    borderRadius: 5,
-    backgroundColor: "#E7DFF4",
-  },
-  sheetTitle: { fontSize: 23, fontWeight: "700", marginBottom: 9, color: colors.text },
-  divider: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 25 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  dividerText: { fontSize: 10, color: "#655E83" },
-  selectionBox: {
-    width: 20,
-    height: 20,
-    borderWidth: 1,
-    borderColor: "#DCD2F8",
-    borderRadius: 6,
-  },
-  selectionBoxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-});
+/** Reexport para telas que ainda tipam SoftToneMap / ThemeColors. */
+export type { SoftToneMap, ThemeColors };

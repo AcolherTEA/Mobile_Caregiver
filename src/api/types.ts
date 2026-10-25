@@ -47,13 +47,9 @@ export type RequiredTermsResponse = {
 };
 
 export type ClinicalCatalogCategory =
-  | "SENSORY"
-  | "COMMUNICATION"
-  | "BEHAVIOR"
-  | "MOTOR"
-  | "SLEEP"
-  | "FEEDING"
-  | "OTHER";
+  | "COMORBIDITY"
+  | "DEVELOPMENTAL_FEATURE"
+  | "STEREOTYPY";
 
 export type AllergyType =
   | "MEDICATION"
@@ -217,11 +213,29 @@ export type DiaryHistory = {
   items: DiaryHistoryItem[];
 };
 
+export type DiaryCalendarDay = {
+  date: string;
+  fillStatus: DiaryFillStatus;
+  late: boolean;
+  expectedDaily: number;
+  completeDaily: number;
+  partialDaily: number;
+  adhocEvents: number;
+};
+
+export type DiaryCalendar = {
+  from: string;
+  to: string;
+  patientSince: string;
+  days: DiaryCalendarDay[];
+};
+
 export type OutcomeCatalogItem = {
   code: string;
   name: string;
   description?: string;
   uiColor?: string | null;
+  mandatory?: boolean;
   defaultCadence: OutcomeCadence;
   defaultWeekday?: number | null;
   defaultDueDay?: number | null;
@@ -251,6 +265,7 @@ export type OutcomeMonitor = {
   dueDayOfMonth?: number | null;
   dueTime?: string | null;
   active: boolean;
+  mandatory?: boolean;
 };
 
 export type DiaryField = {
@@ -289,17 +304,47 @@ export type DiaryBoard = {
   items: DiaryCard[];
 };
 
+export type MedicationScheduleMode =
+  | "FIXED_TIMES"
+  | "TIMES_PER_DAY"
+  | "EVERY_N_HOURS"
+  | "PERIODS_OF_DAY";
+
+export type PeriodOfDay = "MORNING" | "AFTERNOON" | "EVENING" | "NIGHT";
+
+export type DoseUnit =
+  | "ML"
+  | "MG"
+  | "G"
+  | "MCG"
+  | "DROP"
+  | "CAPSULE"
+  | "TABLET"
+  | "SACHET"
+  | "IU"
+  | "PUFF"
+  | "OTHER";
+
 export type MedicationTime = {
   id: string;
-  time: string;
+  time?: string;
+  dueTime?: string;
+  periodOfDay?: PeriodOfDay | null;
 };
 
 export type Medication = {
   id: string;
   name: string;
   dose?: string | null;
+  doseUnit?: DoseUnit | null;
   notes?: string | null;
   active: boolean;
+  scheduleMode?: MedicationScheduleMode;
+  timesPerDay?: number | null;
+  intervalHours?: number | null;
+  anchorTime?: string | null;
+  nextDueAt?: string | null;
+  periods?: PeriodOfDay[];
   times: string[];
   schedule: MedicationTime[];
 };
@@ -311,6 +356,7 @@ export type Administration = {
   plannedAt?: string | null;
   administeredAt: string;
   status: AdministrationStatus;
+  varianceFlags?: string[];
   actualDose?: string | null;
   actualNotes?: string | null;
   medicationName?: string | null;
@@ -330,7 +376,8 @@ export type NotificationItem = {
   channel: string;
   status: string;
   createdAt: string;
-  payload?: Record<string, unknown>;
+  /** JSON string from API or already-parsed object. */
+  payload?: string | Record<string, unknown> | null;
 };
 
 export type ApiErrorBody = {

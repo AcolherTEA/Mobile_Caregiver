@@ -14,13 +14,15 @@ import { ErrorText, Loading, Muted } from "../../src/components/ui";
 import { mapGoogleCallbackError } from "../../src/lib/googleAuth";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
-import { colors, space } from "../../src/theme";
+import { space } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 /**
  * Callback web (`/google-callback?ticket=`) e deep link nativo
  * (`acolhertea://google-callback?ticket=`).
  */
 export default function GoogleCallbackScreen() {
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ ticket?: string; error?: string }>();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [error, setError] = useState<string | null>(null);

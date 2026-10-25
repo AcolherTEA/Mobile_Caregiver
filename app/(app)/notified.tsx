@@ -1,12 +1,17 @@
+import { useMemo } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Check } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button, SoftPanel } from "../../src/components/ui";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function NotifiedScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { count } = useLocalSearchParams<{ count?: string }>();
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -29,19 +34,22 @@ export default function NotifiedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg, padding: space.lg, gap: 16 },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg, padding: space.lg, gap: 16 },
   top: { alignItems: "center", marginVertical: 24 },
   icon: {
     width: 77,
     height: 77,
     borderRadius: 40,
-    backgroundColor: colors.tealSoft,
+    backgroundColor: c.tealSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 19,
   },
-  title: { fontSize: 23, fontWeight: "700", color: colors.text },
-  sub: { fontSize: 11, color: "#9587A6", textAlign: "center", marginTop: 9, lineHeight: 18 },
-  note: { fontSize: 11, color: colors.muted, lineHeight: 17 },
+  title: { fontSize: 23, fontWeight: "700", color: c.text },
+  sub: { fontSize: 11, color: c.muted, textAlign: "center", marginTop: 9, lineHeight: 18 },
+  note: { fontSize: 11, color: c.muted, lineHeight: 17 },
 });
+}
+

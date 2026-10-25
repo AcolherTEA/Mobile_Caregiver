@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Phone, Users } from "lucide-react-native";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,13 +9,17 @@ import { authErrorMessage } from "../../src/api/auth";
 import { createCrisisAlert } from "../../src/api/careNetwork";
 import { Button, ErrorText, Field, SoftPanel } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors } from "../../src/theme";
+import { type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
-export default function CrisisScreen() {
+/** Tela só de alerta urgente (avisar rede / SAMU). O registro da crise fica em diary-fill. */
+export default function CrisisAlertScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [doneMsg, setDoneMsg] = useState<string | null>(null);
 
   const alertMutation = useMutation({
     mutationFn: () => {
@@ -26,9 +30,6 @@ export default function CrisisScreen() {
       });
     },
     onSuccess: (res) => {
-      setDoneMsg(
-        `Alerta registrado. ${res.notificationsEnqueued ?? 0} notificação(ões) enfileirada(s).`,
-      );
       router.push({
         pathname: "/(app)/notified",
         params: { count: String(res.notificationsEnqueued ?? 0) },
@@ -43,16 +44,15 @@ export default function CrisisScreen() {
         <Pressable onPress={() => router.back()}>
           <Text style={styles.back}>← Voltar</Text>
         </Pressable>
-        <Text style={styles.kicker}>ALERTA</Text>
-        <Text style={styles.title}>Momento de crise</Text>
+        <Text style={styles.kicker}>ALERTA URGENTE</Text>
+        <Text style={styles.title}>Avisar a rede agora</Text>
         <Text style={styles.sub}>
-          Você não está sozinha. O backend avisa a rede (e-mail/SMS/push) e você pode registrar o
-          desfecho avulso depois.
+          Dispara notificações para os contatos de crise. Para contar o que aconteceu, use Registrar
+          crise no Registro do dia.
         </Text>
       </SafeAreaView>
       <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 40, gap: 12 }}>
         <ErrorText>{error}</ErrorText>
-        {doneMsg ? <Text style={styles.ok}>{doneMsg}</Text> : null}
         <Field
           label="Mensagem para a rede (opcional)"
           value={message}
@@ -87,7 +87,7 @@ export default function CrisisScreen() {
           }
         />
         <Button
-          label="Registrar desfecho de crise (ADHOC)"
+          label="Ir para o registro de crise"
           secondary
           onPress={() =>
             router.push({
@@ -98,8 +98,8 @@ export default function CrisisScreen() {
         />
         <SoftPanel>
           <Text style={styles.soft}>
-            Respire. Se for seguro, tire estímulos. Depois registre no desfecho CRISIS o que
-            aconteceu — sem julgamento.
+            Este alerta não substitui o registro. Depois que a situação estiver mais calma, registre
+            o que aconteceu para o acompanhamento.
           </Text>
         </SoftPanel>
         <Button label="Ir para o guia" secondary onPress={() => router.push("/(app)/guide")} />
@@ -108,16 +108,18 @@ export default function CrisisScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  header: { backgroundColor: colors.red, paddingHorizontal: 22, paddingBottom: 27 },
-  back: { color: "#fff", marginBottom: 12, fontWeight: "600" },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.bg },
+  header: { backgroundColor: c.red, paddingHorizontal: 22, paddingBottom: 27 },
+  back: { color: c.card, marginBottom: 12, fontWeight: "600" },
   kicker: { color: "#FFD0D2", fontSize: 11, fontWeight: "700", letterSpacing: 1 },
-  title: { color: "#fff", fontSize: 26, fontWeight: "700", marginTop: 6 },
+  title: { color: c.card, fontSize: 26, fontWeight: "700", marginTop: 6 },
   sub: { color: "#FFD8DA", fontSize: 12, marginTop: 8, lineHeight: 18 },
   body: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
-  btnTitle: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  btnTitle: { color: c.card, fontWeight: "700", fontSize: 15 },
   btnSub: { color: "#FFE4E6", fontSize: 11, marginTop: 2 },
-  soft: { fontSize: 11, color: colors.muted, lineHeight: 17 },
-  ok: { color: colors.teal, fontWeight: "600", fontSize: 12 },
+  soft: { fontSize: 11, color: c.muted, lineHeight: 17 },
 });
+}
+

@@ -1,25 +1,39 @@
 import { apiFetch } from "./client";
-import type { Administration, AdministrationStatus, Medication } from "./types";
+import type {
+  Administration,
+  AdministrationStatus,
+  DoseUnit,
+  Medication,
+  MedicationScheduleMode,
+  PeriodOfDay,
+} from "./types";
+
+export type SaveMedicationBody = {
+  name: string;
+  dose?: string;
+  doseUnit?: DoseUnit | null;
+  notes?: string;
+  active?: boolean;
+  scheduleMode?: MedicationScheduleMode;
+  timesPerDay?: number | null;
+  intervalHours?: number | null;
+  anchorTime?: string | null;
+  periods?: PeriodOfDay[];
+  times?: string[];
+};
 
 export function listMedications(patientId: string) {
   return apiFetch<Medication[]>(`/api/v1/patients/${patientId}/medications`);
 }
 
-export function createMedication(
-  patientId: string,
-  body: { name: string; dose?: string; notes?: string; times: string[]; active?: boolean },
-) {
+export function createMedication(patientId: string, body: SaveMedicationBody) {
   return apiFetch<Medication>(`/api/v1/patients/${patientId}/medications`, {
     method: "POST",
     body: JSON.stringify(body),
   });
 }
 
-export function updateMedication(
-  patientId: string,
-  medicationId: string,
-  body: { name: string; dose?: string; notes?: string; times: string[]; active?: boolean },
-) {
+export function updateMedication(patientId: string, medicationId: string, body: SaveMedicationBody) {
   return apiFetch<Medication>(`/api/v1/patients/${patientId}/medications/${medicationId}`, {
     method: "PUT",
     body: JSON.stringify(body),
@@ -50,6 +64,7 @@ export function createAdministration(
     plannedAt?: string | null;
     administeredAt: string;
     status: AdministrationStatus;
+    varianceFlags?: string[] | null;
     actualDose?: string | null;
     actualNotes?: string | null;
     medicationName?: string | null;

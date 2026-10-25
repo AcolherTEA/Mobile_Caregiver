@@ -1,32 +1,66 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { listMonitors } from "../../src/api/diary";
 import { createPatient, listPatients } from "../../src/api/patients";
+import type { PatientSex } from "../../src/api/types";
 import {
   Avatar,
   BottomSheet,
   Button,
+  DateField,
   ErrorText,
   Field,
   Loading,
+  MunicipalityFields,
+  OptionSelect,
   PageHeading,
+  PhoneField,
 } from "../../src/components/ui";
+import {
+  formatMunicipality,
+  isValidMunicipality,
+} from "../../src/data/brazilLocations";
+import { dateBrToIso, phoneBrToDigits } from "../../src/lib/masks";
 import { initials, needsCaregiverDemographics } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
+
+const SEX_OPTIONS: Array<{ value: PatientSex; label: string }> = [
+  { value: "FEMALE", label: "Feminino" },
+  { value: "MALE", label: "Masculino" },
+  { value: "INTERSEX", label: "Intersexo" },
+  { value: "NOT_INFORMED", label: "Prefiro não informar" },
+];
+
+function resetCreateForm() {
+  return {
+    fullName: "",
+    birthDate: "",
+    uf: "",
+    municipality: "",
+    sex: "NOT_INFORMED" as PatientSex,
+    emergencyName: "",
+    emergencyPhone: "",
+    emergencyRelation: "",
+  };
+}
 
 export default function ChildrenScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const queryClient = useQueryClient();
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const [showForm, setShowForm] = useState(false);
-  const [fullName, setFullName] = useState("");
+  const [form, setForm] = useState(resetCreateForm);
   const [error, setError] = useState<string | null>(null);
 
   const patientsQuery = useQuery({
@@ -35,28 +69,52 @@ export default function ChildrenScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      createPatient({
-        fullName,
-        birthDate: "2018-01-01",
-        municipality: "Fortaleza",
-        sex: "NOT_INFORMED",
-        emergencyContactName: "Cuidador",
-        emergencyContactPhone: "85999999999",
+    mutationFn: () => {
+      const birthIso = dateBrToIso(form.birthDate);
+      if (!birthIso) {
+        throw new Error("Data de nascimento inválida. Use DD/MM/AAAA.");
+      }
+      const phone = phoneBrToDigits(form.emergencyPhone);
+      if (phone.length < 10) {
+        throw new Error("Telefone do contato inválido.");
+      }
+      if (!isValidMunicipality(form.municipality, form.uf)) {
+        throw new Error("Selecione um município válido para o estado.");
+      }
+      return createPatient({
+        fullName: form.fullName.trim(),
+        birthDate: birthIso,
+        municipality: formatMunicipality(form.municipality, form.uf),
+        sex: form.sex,
+        emergencyContactName: form.emergencyName.trim(),
+        emergencyContactPhone: phone,
+        emergencyContactRelation: form.emergencyRelation.trim() || undefined,
         clinicalProfile: {
           diagnosisConfirmed: false,
           autismSupportLevel: "NOT_INFORMED",
         },
-      }),
+      });
+    },
     onSuccess: async (patient) => {
       await queryClient.invalidateQueries({ queryKey: ["patients"] });
       setSelected(patient.id);
       setShowForm(false);
-      setFullName("");
-      router.replace("/(app)/tracking");
+      setForm(resetCreateForm());
+      // Depois dos dados básicos: perfil clínico (opcional) e em seguida os desfechos.
+      router.replace({
+        pathname: "/(app)/complete-profile",
+        params: { patientId: patient.id, next: "tracking" },
+      });
     },
     onError: (err) => setError(authErrorMessage(err)),
   });
+
+  const canCreate =
+    form.fullName.trim().length > 1 &&
+    !!dateBrToIso(form.birthDate) &&
+    isValidMunicipality(form.municipality, form.uf) &&
+    form.emergencyName.trim().length > 1 &&
+    phoneBrToDigits(form.emergencyPhone).length >= 10;
 
   const continueWith = async (patientId: string) => {
     setSelected(patientId);
@@ -102,7 +160,9 @@ export default function ChildrenScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ gap: 10, paddingBottom: 120 }}
         ListEmptyComponent={
-          <Text style={styles.empty}>Nenhuma criança ainda. Cadastre ou aguarde o convite do médico.</Text>
+          <Text style={styles.empty}>
+            Nenhuma criança ainda. Cadastre ou aguarde o convite do médico.
+          </Text>
         }
         renderItem={({ item, index }) => {
           const active = item.id === selectedId;
@@ -116,7 +176,7 @@ export default function ChildrenScreen() {
               onPress={() => setSelected(item.id)}
               style={[styles.childCard, active && styles.childActive]}
             >
-              <Avatar label={initials(item.fullName) || "?"} tone={index % 2 ? "teal" : "purple"} />
+              <Avatar label={initials(item.fullName) || "?"} tone={index % 2 ? "teal" : "primary"} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.childName}>{item.fullName}</Text>
                 <Text style={styles.childMeta}>
@@ -153,14 +213,74 @@ export default function ChildrenScreen() {
         />
       </View>
 
-      <BottomSheet visible={showForm} onClose={() => setShowForm(false)} title="Nova criança">
-        <Text style={styles.sheetHint}>Informe o nome. Depois você escolhe o que acompanhar.</Text>
-        <Field label="Nome" value={fullName} onChangeText={setFullName} />
-        <View style={{ marginTop: 16 }}>
+      <BottomSheet
+        visible={showForm}
+        onClose={() => {
+          setShowForm(false);
+          setError(null);
+        }}
+        title="Nova criança"
+      >
+        <Text style={styles.sheetHint}>
+          Preencha os dados básicos. Em seguida você pode complementar o perfil clínico e escolher o
+          que acompanhar.
+        </Text>
+        <Field
+          label="Nome completo"
+          value={form.fullName}
+          onChangeText={(fullName) => setForm((f) => ({ ...f, fullName }))}
+          autoComplete="name"
+        />
+        <DateField
+          label="Nascimento"
+          value={form.birthDate}
+          onChangeText={(birthDate) => setForm((f) => ({ ...f, birthDate }))}
+        />
+        <OptionSelect
+          label="Sexo"
+          value={form.sex}
+          options={SEX_OPTIONS}
+          onChange={(sex) => setForm((f) => ({ ...f, sex }))}
+        />
+        <MunicipalityFields
+          uf={form.uf}
+          municipality={form.municipality}
+          onChangeUf={(uf) => setForm((f) => ({ ...f, uf }))}
+          onChangeMunicipality={(municipality) => setForm((f) => ({ ...f, municipality }))}
+          required
+        />
+        <Field
+          label="Nome do contato de emergência"
+          value={form.emergencyName}
+          onChangeText={(emergencyName) => setForm((f) => ({ ...f, emergencyName }))}
+          placeholder="Quem avisar em emergência"
+        />
+        <PhoneField
+          label="Telefone do contato"
+          value={form.emergencyPhone}
+          onChangeText={(emergencyPhone) => setForm((f) => ({ ...f, emergencyPhone }))}
+        />
+        <Field
+          label="Parentesco (opcional)"
+          value={form.emergencyRelation}
+          onChangeText={(emergencyRelation) => setForm((f) => ({ ...f, emergencyRelation }))}
+          placeholder="Mãe, pai, avó…"
+        />
+        <ErrorText>{error}</ErrorText>
+        <View style={{ marginTop: 16, marginBottom: 24 }}>
           <Button
-            label={createMutation.isPending ? "Salvando…" : "Salvar"}
-            onPress={() => createMutation.mutate()}
-            disabled={!fullName.trim() || createMutation.isPending}
+            label={createMutation.isPending ? "Salvando…" : "Salvar e continuar"}
+            onPress={() => {
+              setError(null);
+              if (!canCreate) {
+                setError(
+                  "Preencha nome, nascimento (DD/MM/AAAA), estado, município, contato e telefone.",
+                );
+                return;
+              }
+              createMutation.mutate();
+            }}
+            disabled={createMutation.isPending}
           />
         </View>
       </BottomSheet>
@@ -168,67 +288,69 @@ export default function ChildrenScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-  },
-  empty: { color: colors.muted, fontSize: 12, textAlign: "center", marginTop: 40 },
-  childCard: {
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 18,
-    flexDirection: "row",
-    gap: 13,
-    alignItems: "center",
-    padding: 16,
-    backgroundColor: "#fff",
-  },
-  childActive: { borderColor: "#8860FF", backgroundColor: "#F7F4FF" },
-  childName: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
-  childMeta: { fontSize: 10, color: "#837C99", marginTop: 2 },
-  tag: {
-    alignSelf: "flex-start",
-    marginTop: 6,
-    fontSize: 8,
-    color: colors.primary,
-    paddingVertical: 3,
-    paddingHorizontal: 6,
-    backgroundColor: "#EEE7FF",
-    borderRadius: 5,
-    overflow: "hidden",
-  },
-  check: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.primary,
-  },
-  addCard: {
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.line,
-    borderRadius: 18,
-    padding: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 4,
-  },
-  addText: { color: colors.primary, fontWeight: "600", fontSize: 13 },
-  footer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 20,
-    paddingBottom: 28,
-    backgroundColor: "#FFFFFFEF",
-    borderTopWidth: 1,
-    borderTopColor: "#F0EDF8",
-  },
-  sheetHint: { fontSize: 11, color: colors.muted, marginBottom: 8, lineHeight: 18 },
-});
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    safe: {
+      flex: 1,
+      backgroundColor: c.bg,
+      paddingHorizontal: space.lg,
+      paddingTop: space.sm,
+    },
+    empty: { color: c.muted, fontSize: 12, textAlign: "center", marginTop: 40 },
+    childCard: {
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 18,
+      flexDirection: "row",
+      gap: 13,
+      alignItems: "center",
+      padding: 16,
+      backgroundColor: c.card,
+    },
+    childActive: { borderColor: c.primary, backgroundColor: c.primarySoft },
+    childName: { fontSize: 14, fontWeight: "700", color: c.textStrong },
+    childMeta: { fontSize: 10, color: c.muted, marginTop: 2 },
+    tag: {
+      alignSelf: "flex-start",
+      marginTop: 6,
+      fontSize: 8,
+      color: c.primary,
+      paddingVertical: 3,
+      paddingHorizontal: 6,
+      backgroundColor: c.primarySoft,
+      borderRadius: 5,
+      overflow: "hidden",
+    },
+    check: {
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: c.primary,
+    },
+    addCard: {
+      borderWidth: 1,
+      borderStyle: "dashed",
+      borderColor: c.line,
+      borderRadius: 18,
+      padding: 18,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: 4,
+    },
+    addText: { color: c.primary, fontWeight: "600", fontSize: 13 },
+    footer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      padding: 20,
+      paddingBottom: 28,
+      backgroundColor: c.tabBar,
+      borderTopWidth: 1,
+      borderTopColor: c.tabBarBorder,
+    },
+    sheetHint: { fontSize: 12, color: c.muted, marginBottom: 8, lineHeight: 18 },
+  });
+}

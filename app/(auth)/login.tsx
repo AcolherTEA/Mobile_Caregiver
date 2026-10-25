@@ -1,6 +1,6 @@
 import { Link, router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState, useMemo } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -14,15 +14,27 @@ import {
 import type { AuthTokensResponse, LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
-import { Button, Divider, ErrorText, Field, Muted, Title } from "../../src/components/ui";
+import {
+  Button,
+  Divider,
+  ErrorText,
+  Field,
+  KeyboardForm,
+  Muted,
+  Title,
+} from "../../src/components/ui";
 import { isGoogleConsentRequired, signInWithGoogle } from "../../src/lib/googleAuth";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 type PendingGoogle = { ticket: string; terms: LegalTermVersionResponse[] };
 
 export default function LoginScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -111,7 +123,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={styles.content}>
         <Pressable onPress={() => router.back()}>
           <Text style={styles.back}>← Voltar</Text>
         </Pressable>
@@ -140,7 +152,7 @@ export default function LoginScreen() {
         <Link href="/(auth)/signup" style={styles.link}>
           Criar conta
         </Link>
-      </ScrollView>
+      </KeyboardForm>
 
       <TermsConsentModal
         visible={modalOpen}
@@ -158,12 +170,13 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   content: { padding: space.lg, paddingBottom: 40 },
-  back: { color: colors.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
+  back: { color: c.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
   link: {
-    color: colors.primary,
+    color: c.primary,
     textAlign: "center",
     fontWeight: "600",
     marginTop: 16,
@@ -172,8 +185,10 @@ const styles = StyleSheet.create({
   googleG: {
     fontSize: 22,
     fontWeight: "800",
-    color: colors.primary,
+    color: c.primary,
     marginRight: 8,
   },
-  googleLabel: { color: colors.primary, fontWeight: "600", fontSize: 13 },
+  googleLabel: { color: c.primary, fontWeight: "600", fontSize: 13 },
 });
+}
+

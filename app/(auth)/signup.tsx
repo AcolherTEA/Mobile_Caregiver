@@ -1,17 +1,25 @@
 import { Link, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState, useMemo } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage, fetchRequiredTerms, registerCaregiver } from "../../src/api/auth";
 import { acceptCaregiverInvite } from "../../src/api/patients";
 import type { LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
-import { Button, ErrorText, Field, Muted, SelectionBox, Title } from "../../src/components/ui";
-import { signInWithGoogle } from "../../src/lib/googleAuth";
+import { TermsAcceptance } from "../../src/components/TermsAcceptance";
+import {
+  Button,
+  ErrorText,
+  Field,
+  KeyboardForm,
+  Muted,
+  Title,
+} from "../../src/components/ui";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 function formatCpf(value: string) {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -22,6 +30,9 @@ function formatCpf(value: string) {
 }
 
 export default function SignupScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const params = useLocalSearchParams<{ inviteToken?: string }>();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [fullName, setFullName] = useState("");
@@ -29,6 +40,7 @@ export default function SignupScreen() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
   const [terms, setTerms] = useState<LegalTermVersionResponse[]>([]);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +71,14 @@ export default function SignupScreen() {
       setError("Aceite o termo de privacidade para criar a conta.");
       return;
     }
+    if (password.length < 8) {
+      setError("A senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (password !== passwordConfirm) {
+      setError("As senhas não coincidem. Digite a mesma senha nos dois campos.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -80,28 +100,16 @@ export default function SignupScreen() {
     }
   };
 
-  const onGoogle = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await finishSession(await signInWithGoogle());
-    } catch (err) {
-      setError(authErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardForm contentContainerStyle={styles.content}>
         <Pressable onPress={() => router.back()}>
           <Text style={styles.back}>← Voltar</Text>
         </Pressable>
         <Logo />
         <Title style={{ marginTop: 16 }}>Cuidar fica mais leve junto</Title>
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>
-          Um lugar para guardar o dia a dia de quem você cuida.
+          Cadastro com CPF e e-mail. Depois você pode entrar com Google na tela de login.
         </Muted>
         {params.inviteToken ? (
           <Text style={styles.invite}>Convite detectado — será aceito após o cadastro.</Text>
@@ -128,54 +136,60 @@ export default function SignupScreen() {
           value={email}
           onChangeText={setEmail}
         />
-        <Field label="Senha" secureTextEntry value={password} onChangeText={setPassword} />
+        <Field
+          label="Senha"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          textContentType="newPassword"
+          autoComplete="password-new"
+        />
+        <Field
+          label="Confirmar senha"
+          secureTextEntry
+          value={passwordConfirm}
+          onChangeText={setPasswordConfirm}
+          textContentType="newPassword"
+          autoComplete="password-new"
+        />
 
-        {terms.length > 0 ? (
-          <Pressable style={styles.terms} onPress={() => setAccepted((v) => !v)}>
-            <SelectionBox checked={accepted} />
-            <Text style={styles.termsText}>
-              Li e aceito {terms.map((t) => t.termName || t.termCode).join(", ")}
-            </Text>
-          </Pressable>
-        ) : null}
+        <TermsAcceptance
+          terms={terms}
+          accepted={accepted}
+          onToggle={() => setAccepted((v) => !v)}
+        />
 
         <ErrorText>{error}</ErrorText>
-        <View style={{ marginTop: 20, gap: 12 }}>
+        <View style={{ marginTop: 20 }}>
           <Button label={busy ? "Aguarde…" : "Criar conta"} onPress={onSubmit} disabled={busy} />
-          <Button
-            label={busy ? "Aguarde…" : "Continuar com Google"}
-            secondary
-            onPress={onGoogle}
-            disabled={busy}
-          />
         </View>
         <Link href="/(auth)/login" style={styles.link}>
-          Já tenho conta
+          Já tenho conta — entrar (e-mail ou Google)
         </Link>
-      </ScrollView>
+      </KeyboardForm>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.lg, paddingBottom: 40 },
-  back: { color: colors.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
-  invite: {
-    backgroundColor: colors.primarySoft,
-    color: colors.primary,
-    padding: 12,
-    borderRadius: 12,
-    fontSize: 11,
-    marginTop: 8,
-  },
-  terms: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginTop: 18 },
-  termsText: { flex: 1, color: "#4D4366", fontSize: 12, lineHeight: 18 },
-  link: {
-    color: colors.primary,
-    textAlign: "center",
-    fontWeight: "600",
-    marginTop: 16,
-    fontSize: 12,
-  },
-});
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: c.bg },
+    content: { padding: space.lg, paddingBottom: 48 },
+    back: { color: c.primary, fontWeight: "600", fontSize: 12, marginBottom: 12 },
+    invite: {
+      backgroundColor: c.primarySoft,
+      color: c.primary,
+      padding: 12,
+      borderRadius: 12,
+      fontSize: 11,
+      marginTop: 8,
+    },
+    link: {
+      color: c.primary,
+      textAlign: "center",
+      fontWeight: "600",
+      marginTop: 16,
+      fontSize: 12,
+    },
+  });
+}

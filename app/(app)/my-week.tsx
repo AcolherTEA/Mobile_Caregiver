@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -7,7 +8,8 @@ import { getWeekSummary } from "../../src/api/diary";
 import { Button, Loading, PageHeading, SoftPanel } from "../../src/components/ui";
 import { localDate } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 function mondayOf(date = new Date()) {
   const d = new Date(date);
@@ -17,6 +19,9 @@ function mondayOf(date = new Date()) {
 }
 
 export default function MyWeekScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const weekStart = mondayOf();
 
@@ -60,6 +65,8 @@ export default function MyWeekScreen() {
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>
@@ -68,21 +75,24 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
-  hint: { color: colors.muted },
+  hint: { color: c.muted },
   stat: {
     flexDirection: "row",
     justifyContent: "space-between",
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEE8F8",
+    borderBottomColor: c.line,
   },
-  statLabel: { color: colors.muted, fontSize: 13 },
-  statValue: { fontWeight: "700", color: colors.primary, fontSize: 18 },
+  statLabel: { color: c.muted, fontSize: 13 },
+  statValue: { fontWeight: "700", color: c.primary, fontSize: 18 },
 });
+}
+

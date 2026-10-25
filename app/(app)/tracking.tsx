@@ -1,17 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { listMonitors, listOutcomeCatalog, saveMonitors } from "../../src/api/diary";
+import { syncLocalRemindersFromApi } from "../../src/lib/notifications";
 import type { OutcomeCadence } from "../../src/api/types";
 import { Button, ErrorText, Loading, PageHeading, SelectionBox } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function TrackingScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -54,24 +59,25 @@ export default function TrackingScreen() {
             active: on,
           };
         });
-      // Keep ADHOC monitors untouched / inactive selection ignored
-      for (const m of existing) {
-        if (m.cadence === "ADHOC" && !monitors.some((x) => x.outcomeCode === m.outcomeCode)) {
-          monitors.push({
-            outcomeCode: m.outcomeCode,
-            cadence: m.cadence,
-            weekday: m.weekday ?? null,
-            dueDayOfMonth: m.dueDayOfMonth ?? null,
-            dueTime: m.dueTime ?? null,
-            active: m.active,
-          });
-        }
+      // Obrigatórios (crise / intercorrência) e demais ADHOC ativos
+      for (const c of catalog.filter((x) => x.mandatory || x.defaultCadence === "ADHOC")) {
+        if (monitors.some((x) => x.outcomeCode === c.code)) continue;
+        const prev = byCode.get(c.code);
+        monitors.push({
+          outcomeCode: c.code,
+          cadence: (prev?.cadence ?? c.defaultCadence) as OutcomeCadence,
+          weekday: prev?.weekday ?? c.defaultWeekday ?? null,
+          dueDayOfMonth: prev?.dueDayOfMonth ?? c.defaultDueDay ?? null,
+          dueTime: prev?.dueTime ?? c.defaultDueTime ?? null,
+          active: c.mandatory ? true : (prev?.active ?? false),
+        });
       }
       return saveMonitors(patientId, monitors);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["monitors", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["diary", patientId] });
+      void syncLocalRemindersFromApi();
       router.replace("/(app)/(tabs)/home");
     },
     onError: (err) => setError(authErrorMessage(err)),
@@ -99,16 +105,32 @@ export default function TrackingScreen() {
   if (catalogQuery.isLoading || monitorsQuery.isLoading) return <Loading />;
 
   const options = (catalogQuery.data ?? []).filter((c) => c.defaultCadence !== "ADHOC");
+  const mandatory = (catalogQuery.data ?? []).filter((c) => c.mandatory);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <PageHeading
         title="O que acompanhar"
-        subtitle="Monitores da API (diário / semanal / mensal). Crise e intercorrência ficam sempre disponíveis como avulsos."
+        subtitle="Escolha o acompanhamento do dia a dia. Crise e intercorrência são obrigatórias em todo perfil."
         onBack={() => router.back()}
       />
       <ErrorText>{error}</ErrorText>
       <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 100 }}>
+        {mandatory.length ? (
+          <>
+            <Text style={styles.section}>Sempre no perfil</Text>
+            {mandatory.map((opt) => (
+              <View key={opt.code} style={[styles.row, styles.rowLocked]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{opt.name}</Text>
+                  <Text style={styles.rowHint}>Obrigatório · disponível quando precisar</Text>
+                </View>
+                <SelectionBox checked />
+              </View>
+            ))}
+            <Text style={styles.section}>Escolher o que acompanhar</Text>
+          </>
+        ) : null}
         {options.map((opt) => {
           const on = selected.has(opt.code);
           return (
@@ -140,27 +162,36 @@ export default function TrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
   },
-  hint: { color: colors.muted, marginBottom: 16, fontSize: 12 },
+  hint: { color: c.muted, marginBottom: 16, fontSize: 12 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderWidth: 1.5,
-    borderColor: "#B9A8E8",
+    borderColor: c.inputBorder,
     borderRadius: 16,
     padding: 14,
-    backgroundColor: "#FAF8FF",
+    backgroundColor: c.softBrand,
   },
-  rowOn: { borderColor: "#9879F6", backgroundColor: "#F8F5FF" },
-  rowTitle: { fontSize: 13, fontWeight: "700", color: colors.textStrong },
-  rowHint: { fontSize: 10, color: "#948AAB", marginTop: 3, lineHeight: 15 },
+  rowOn: { borderColor: c.primary, backgroundColor: c.primarySoft },
+  rowLocked: { borderColor: c.red, backgroundColor: c.redSoft, opacity: 0.95 },
+  section: {
+    marginTop: 8,
+    marginBottom: 2,
+    fontSize: 12,
+    fontWeight: "700",
+    color: c.textStrong,
+  },
+  rowTitle: { fontSize: 13, fontWeight: "700", color: c.textStrong },
+  rowHint: { fontSize: 10, color: c.muted, marginTop: 3, lineHeight: 15 },
   footer: {
     position: "absolute",
     left: 0,
@@ -168,7 +199,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: 20,
     borderTopWidth: 1,
-    borderTopColor: "#F0EDF8",
-    backgroundColor: "#FFFFFFEF",
+    borderTopColor: c.tabBarBorder,
+    backgroundColor: c.tabBar,
   },
 });
+}
+

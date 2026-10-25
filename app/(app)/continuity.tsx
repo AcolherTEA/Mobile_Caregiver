@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { FlatList, StyleSheet, Text, View } from "react-native";
@@ -7,7 +8,8 @@ import { authErrorMessage } from "../../src/api/auth";
 import { getContinuity } from "../../src/api/diary";
 import { Card, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 function slotLabel(status?: string) {
   switch (status) {
@@ -24,6 +26,9 @@ function slotLabel(status?: string) {
 }
 
 export default function ContinuityScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { outcomeCode } = useLocalSearchParams<{ outcomeCode: string }>();
   const patientId = usePatientStore((s) => s.selectedPatientId);
 
@@ -84,13 +89,16 @@ export default function ContinuityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   screen: {
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     paddingBottom: 40,
   },
-  period: { fontWeight: "700", color: colors.textStrong },
-  status: { fontSize: 12, color: colors.muted },
+  period: { fontWeight: "700", color: c.textStrong },
+  status: { fontSize: 12, color: c.muted },
 });
+}
+

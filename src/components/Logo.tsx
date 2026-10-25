@@ -1,16 +1,17 @@
+import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
-import { View } from "react-native";
 
-export function Logo({ large = false, size }: { large?: boolean; size?: number }) {
-  const dim = size ?? (large ? 114 : 43);
+import { useTheme } from "../theme/ThemeProvider";
+
+function LogoMark({ size }: { size: number }) {
   return (
-    <View style={{ width: dim, height: dim }} accessibilityLabel="Acolher-TEA">
-      <Svg viewBox="0 0 90 90" width={dim} height={dim} fill="none">
+    <View style={{ width: size, height: size }} accessibilityElementsHidden>
+      <Svg viewBox="0 0 90 90" width={size} height={size} fill="none">
         <Defs>
           <LinearGradient id="logoGrad" x1="25" y1="18" x2="62" y2="49" gradientUnits="userSpaceOnUse">
-            <Stop stopColor="#8653eb" />
-            <Stop offset="0.5" stopColor="#ff687e" />
-            <Stop offset="1" stopColor="#ffb823" />
+            <Stop stopColor="#0B5C6B" />
+            <Stop offset="0.5" stopColor="#2A8F9E" />
+            <Stop offset="1" stopColor="#3DA9B8" />
           </LinearGradient>
         </Defs>
         <Path
@@ -29,3 +30,59 @@ export function Logo({ large = false, size }: { large?: boolean; size?: number }
     </View>
   );
 }
+
+/** Ícone só, ou marca horizontal (ícone + Acolher / TEA) como na identidade. */
+export function Logo({
+  large = false,
+  size,
+  wordmark = false,
+}: {
+  large?: boolean;
+  size?: number;
+  wordmark?: boolean;
+}) {
+  const { colors } = useTheme();
+  const dim = size ?? (large ? (wordmark ? 72 : 114) : wordmark ? 40 : 43);
+
+  if (!wordmark) {
+    return (
+      <View accessibilityLabel="Acolher TEA">
+        <LogoMark size={dim} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.row} accessibilityLabel="Acolher TEA" accessibilityRole="image">
+      <LogoMark size={dim} />
+      <View style={styles.word}>
+        <Text style={[styles.acolher, { color: colors.textStrong }]}>Acolher</Text>
+        <Text style={[styles.tea, { color: colors.primary }]}>TEA</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+  },
+  word: {
+    justifyContent: "center",
+  },
+  acolher: {
+    fontSize: 34,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+    lineHeight: 38,
+  },
+  tea: {
+    fontSize: 28,
+    fontWeight: "600",
+    letterSpacing: 1.2,
+    lineHeight: 32,
+    marginTop: 2,
+  },
+});

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import {
   ChevronRight,
@@ -15,14 +15,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard, getWeekSummary } from "../../../src/api/diary";
-import { createAdministration, listAdministrations, listMedications } from "../../../src/api/medications";
+import { listAdministrations, listMedications } from "../../../src/api/medications";
 import { getPatient } from "../../../src/api/patients";
 import { Logo } from "../../../src/components/Logo";
-import { ActionCard, Avatar, Eyebrow } from "../../../src/components/ui";
+import { ScoreRing } from "../../../src/components/ScoreRing";
+import { ActionCard, Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { space, type ThemeColors } from "../../../src/theme";
+import { useTheme } from "../../../src/theme/ThemeProvider";
 
 function mondayOf(date = new Date()) {
   const d = new Date(date);
@@ -32,9 +34,11 @@ function mondayOf(date = new Date()) {
 }
 
 export default function HomeScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const user = useAuthStore((s) => s.session?.user);
-  const queryClient = useQueryClient();
 
   const patientQuery = useQuery({
     queryKey: ["patient", patientId],
@@ -71,22 +75,6 @@ export default function HomeScreen() {
     );
   }, [adminsQuery.data, firstMed]);
 
-  const adminMutation = useMutation({
-    mutationFn: () => {
-      if (!patientId || !firstMed) throw new Error("Sem medicação");
-      return createAdministration(patientId, {
-        medicationId: firstMed.id,
-        plannedTimeId: firstMed.schedule?.[0]?.id,
-        administeredAt: new Date().toISOString(),
-        status: "AS_PLANNED",
-      });
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["administrations", patientId] });
-      await queryClient.invalidateQueries({ queryKey: ["week-summary", patientId] });
-    },
-  });
-
   // Só redireciona com a aba em foco — home permanece montada no Tabs e
   // replace contínuo sem foco estoura a fila do Expo Router ("Maximum update depth").
   useFocusEffect(
@@ -105,9 +93,12 @@ export default function HomeScreen() {
   if (!patientId) return null;
 
   const name = patientQuery.data?.fullName ?? "Criança";
+  const isOpenFill = (status?: string) =>
+    status !== "COMPLETE" && status !== "EVENT";
+
   const pendingDiary =
     diaryQuery.data?.items?.filter(
-      (i) => i.cadence !== "ADHOC" && (i.fillStatus === "EMPTY" || i.fillStatus === "PARTIAL"),
+      (i) => i.cadence !== "ADHOC" && isOpenFill(i.fillStatus),
     ).length ?? 0;
 
   const week = weekQuery.data;
@@ -121,8 +112,7 @@ export default function HomeScreen() {
     : 0;
 
   const weeklyPending = (diaryQuery.data?.items ?? []).some(
-    (i) =>
-      i.cadence === "WEEKLY" && (i.fillStatus === "EMPTY" || i.fillStatus === "PARTIAL"),
+    (i) => i.cadence === "WEEKLY" && isOpenFill(i.fillStatus),
   );
 
   return (
@@ -132,7 +122,7 @@ export default function HomeScreen() {
           <Pressable style={styles.childSwitch} onPress={() => router.push("/(app)/children")}>
             <Logo size={30} />
             <Text style={styles.childName}>{name}</Text>
-            <ChevronRight size={16} color="#ACA3BC" />
+            <ChevronRight size={16} color={colors.muted} />
           </Pressable>
           <View style={styles.streak}>
             <Flame size={14} color="#E5970A" />
@@ -153,16 +143,13 @@ export default function HomeScreen() {
         </View>
 
         <Pressable style={styles.weekCard} onPress={() => router.push("/(app)/my-week")}>
-          <View style={styles.ring}>
-            <Text style={styles.ringNum}>{presenceScore}</Text>
-          </View>
+          <ScoreRing percent={presenceScore} size={64} strokeWidth={5} />
           <View style={{ flex: 1 }}>
-            <Eyebrow style={{ marginTop: 0, marginBottom: 4 }}>Minha semana</Eyebrow>
-            <Text style={styles.weekTitle}>Sua presença nesta semana</Text>
+            <Text style={styles.weekTitle}>Sua semana</Text>
             <Text style={styles.weekSub}>
               {week
-                ? `${week.diaryCompletions} desfechos · ${week.administrations} doses · ${week.crisisAlerts} crises`
-                : "Toque para ver o resumo da API."}
+                ? `${week.diaryCompletions} desfechos · ${week.administrations} doses · ${presenceScore}%`
+                : "Resumo da presença"}
             </Text>
           </View>
         </Pressable>
@@ -170,149 +157,123 @@ export default function HomeScreen() {
         {weeklyPending ? (
           <Pressable style={styles.weekQuestion} onPress={() => router.push("/(app)/weekly")}>
             <View style={{ flex: 1 }}>
-              <Eyebrow style={{ marginTop: 0, marginBottom: 3, color: "#8A70CF" }}>
-                Pergunta da semana
-              </Eyebrow>
-              <Text style={styles.wqTitle}>Há desfechos semanais pendentes nesta criança</Text>
+              <Text style={styles.wqTitle}>Desfechos semanais pendentes</Text>
             </View>
-            <ChevronRight size={18} color="#8470AF" />
+            <ChevronRight size={18} color={colors.muted} />
           </Pressable>
         ) : null}
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 8 }}>
           <ActionCard
-            tone="purple"
-            title="Registro diário"
-            subtitle={
+            tone="primary"
+            title={
               pendingDiary > 0
-                ? `${pendingDiary} desfecho(s) para preencher`
-                : "Desfechos dinâmicos da API"
+                ? `Registro diário · ${pendingDiary} pendente(s)`
+                : "Registro diário"
             }
             onPress={() => router.push("/(app)/(tabs)/daily")}
-            icon={<Moon size={21} color="#fff" />}
+            icon={<Moon size={20} color="#fff" />}
           />
           <ActionCard
             title="Lembretes"
-            subtitle={
-              activeMeds.length
-                ? `${activeMeds.length} medicação(ões) · consulta, terapia…`
-                : "Medicação, consulta, terapia…"
-            }
             badge={activeMeds.length || undefined}
             onPress={() => router.push("/(app)/reminders")}
-            icon={<Pill size={21} color={colors.primary} />}
-            chevron={<ChevronRight size={19} color="#8F83AB" />}
+            icon={<Pill size={20} color={colors.primary} />}
+            chevron={<ChevronRight size={18} color={colors.muted} />}
           />
           <ActionCard
             title="Histórico"
-            subtitle="Diário, doses e avulsos da API"
             onPress={() => router.push("/(app)/(tabs)/history")}
-            icon={<History size={21} color={colors.tealDark} />}
-            chevron={<ChevronRight size={19} color="#8F83AB" />}
+            icon={<History size={20} color={colors.tealDark} />}
+            chevron={<ChevronRight size={18} color={colors.muted} />}
           />
           <ActionCard
             tone="incident"
             title="Intercorrência clínica"
-            subtitle="Febre, queda, vômito… (ADHOC)"
             onPress={() => router.push("/(app)/incident")}
-            icon={<Thermometer size={21} color="#A56A00" />}
-            chevron={<ChevronRight size={19} color="#B78019" />}
+            icon={<Thermometer size={20} color={colors.amberDark} />}
+            chevron={<ChevronRight size={18} color={colors.amberDark} />}
           />
           <ActionCard
             tone="red"
             title="Alerta de crise"
-            subtitle="Avisar a rede agora"
             onPress={() => router.push("/(app)/crisis")}
-            icon={<TriangleAlert size={21} color="#fff" />}
+            icon={<TriangleAlert size={20} color="#fff" />}
+          />
+          <ActionCard
+            title="Rede de cuidado"
+            onPress={() => router.push("/(app)/contacts")}
+            icon={<Users size={20} color={colors.primary} />}
+            chevron={<ChevronRight size={18} color={colors.muted} />}
           />
         </View>
 
         {firstMed ? (
           <Pressable
             style={styles.medMini}
-            onPress={() => !medGivenToday && adminMutation.mutate()}
-            disabled={medGivenToday || adminMutation.isPending}
+            onPress={() => router.push("/(app)/medication-admin")}
           >
-            <View>
-              <Eyebrow style={{ marginTop: 0, marginBottom: 3, color: "#5480BA" }}>Medicação</Eyebrow>
+            <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={styles.medName}>
-                {firstMed.name} · {firstMed.dose ?? "conforme receita"}
+                {firstMed.name}
+                {firstMed.dose ? ` · ${firstMed.dose}` : ""}
               </Text>
             </View>
             <View style={[styles.medDone, medGivenToday && { backgroundColor: colors.teal }]}>
               <Text style={styles.medDoneText}>
-                {medGivenToday ? "Administrado ✓" : adminMutation.isPending ? "…" : "Administrado"}
+                {medGivenToday ? "Administrado ✓" : "Registrar"}
               </Text>
             </View>
           </Pressable>
         ) : null}
-
-        <Pressable style={styles.network} onPress={() => router.push("/(app)/contacts")}>
-          <Users size={18} color="#9B8CBD" />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.networkTitle}>Sua rede de cuidado</Text>
-            <Text style={styles.networkSub}>Contatos desta criança na API</Text>
-          </View>
-          <ChevronRight size={18} color="#B0A6C4" />
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { paddingHorizontal: space.lg, paddingBottom: 28, paddingTop: space.screenTop },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
+  scroll: { paddingHorizontal: space.lg, paddingBottom: 32, paddingTop: space.screenTop },
   homeTop: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 18 },
   childSwitch: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  childName: { fontSize: 15, fontWeight: "700", color: colors.textStrong, flexShrink: 1 },
+  childName: { fontSize: 15, fontWeight: "700", color: c.textStrong, flexShrink: 1 },
   streak: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#FFF6E5",
+    backgroundColor: c.amberSoft,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
   },
-  streakText: { fontSize: 12, fontWeight: "700", color: "#A36A00" },
+  streakText: { fontSize: 12, fontWeight: "700", color: c.amberDark },
   weekCard: {
     flexDirection: "row",
     gap: 14,
     alignItems: "center",
-    backgroundColor: colors.softPurple,
+    backgroundColor: c.softBrand,
     borderRadius: 18,
     padding: 14,
     marginBottom: 12,
   },
-  ring: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    borderWidth: 4,
-    borderColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#fff",
-  },
-  ringNum: { fontSize: 16, fontWeight: "700", color: colors.primary },
-  weekTitle: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
-  weekSub: { fontSize: 10, color: "#7E729B", marginTop: 3, lineHeight: 14 },
+  weekTitle: { fontSize: 15, fontWeight: "700", color: c.textStrong, lineHeight: 20 },
+  weekSub: { fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },
   weekQuestion: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#F7F3FF",
+    backgroundColor: c.primarySoft,
     borderRadius: 16,
     padding: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E4DAFF",
+    borderColor: c.line,
   },
   wqTitle: {
     fontSize: 16,
     fontWeight: "700",
-    color: colors.textStrong,
+    color: c.textStrong,
     letterSpacing: -0.3,
     lineHeight: 22,
   },
@@ -321,26 +282,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     borderWidth: 1,
-    borderColor: "#DEEBFF",
+    borderColor: c.blueSoft,
     borderRadius: 17,
     padding: 12,
     marginTop: 13,
   },
-  medName: { fontSize: 12, fontWeight: "700", color: colors.textStrong },
+  medName: { fontSize: 12, fontWeight: "700", color: c.textStrong },
   medDone: {
     borderRadius: 11,
     paddingVertical: 11,
     paddingHorizontal: 13,
-    backgroundColor: colors.blue,
+    backgroundColor: c.blue,
   },
-  medDoneText: { color: "#fff", fontSize: 12, fontWeight: "700" },
-  network: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingTop: 18,
-    paddingBottom: 8,
-  },
-  networkTitle: { fontSize: 12, fontWeight: "600", color: "#726681" },
-  networkSub: { fontSize: 9, color: "#A39BAE", marginTop: 2 },
+  medDoneText: { color: c.card, fontSize: 12, fontWeight: "700" },
 });
+}
+

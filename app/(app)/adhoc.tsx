@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
@@ -7,9 +8,13 @@ import { authErrorMessage } from "../../src/api/auth";
 import { listAdhocOutcomes } from "../../src/api/diary";
 import { Card, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function AdhocScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const query = useQuery({
     queryKey: ["adhoc", patientId],
@@ -64,14 +69,17 @@ export default function AdhocScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   screen: {
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     paddingBottom: 40,
     gap: 12,
   },
-  name: { fontWeight: "700", color: colors.textStrong, fontSize: 15 },
-  meta: { fontSize: 12, color: colors.muted },
+  name: { fontWeight: "700", color: c.textStrong, fontSize: 15 },
+  meta: { fontSize: 12, color: c.muted },
 });
+}
+

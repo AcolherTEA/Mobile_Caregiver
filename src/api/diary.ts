@@ -3,6 +3,7 @@ import type {
   AdhocOutcome,
   ContinuityResponse,
   DiaryBoard,
+  DiaryCalendar,
   DiaryHistory,
   OutcomeCatalogItem,
   OutcomeMonitor,
@@ -38,12 +39,24 @@ export function getDiaryBoard(patientId: string, date?: string) {
   return apiFetch<DiaryBoard>(`/api/v1/patients/${patientId}/diary${q}`);
 }
 
-export function getDiaryHistory(patientId: string, from?: string, to?: string) {
+export function getDiaryHistory(
+  patientId: string,
+  opts?: { from?: string; to?: string; outcomeCode?: string },
+) {
+  const params = new URLSearchParams();
+  if (opts?.from) params.set("from", opts.from);
+  if (opts?.to) params.set("to", opts.to);
+  if (opts?.outcomeCode) params.set("outcomeCode", opts.outcomeCode);
+  const q = params.toString() ? `?${params}` : "";
+  return apiFetch<DiaryHistory>(`/api/v1/patients/${patientId}/diary/history${q}`);
+}
+
+export function getDiaryCalendar(patientId: string, from?: string, to?: string) {
   const params = new URLSearchParams();
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   const q = params.toString() ? `?${params}` : "";
-  return apiFetch<DiaryHistory>(`/api/v1/patients/${patientId}/diary/history${q}`);
+  return apiFetch<DiaryCalendar>(`/api/v1/patients/${patientId}/diary/calendar${q}`);
 }
 
 export function saveDiaryCycle(

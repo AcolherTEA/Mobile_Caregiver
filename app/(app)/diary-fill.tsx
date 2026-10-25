@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams, useNavigation, usePreventRemove } from "expo-router";
+import { Phone, Users } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
+import { createCrisisAlert } from "../../src/api/careNetwork";
 import {
   getDiaryBoard,
   getOutcomeByCode,
@@ -19,9 +21,29 @@ import {
   DynamicOutcomeForm,
   type AnswerMap,
 } from "../../src/components/DynamicOutcomeForm";
-import { Button, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
+import {
+  Button,
+  ErrorText,
+  Field,
+  Loading,
+  Muted,
+  PageHeading,
+  SoftPanel,
+} from "../../src/components/ui";
+import { localDate } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
+
+function dateBadgeParts(iso?: string) {
+  const [y, m, d] = (iso || localDate()).split("-").map(Number);
+  const date = new Date(y, (m ?? 1) - 1, d ?? 1);
+  const weekday = date
+    .toLocaleDateString("pt-BR", { weekday: "short" })
+    .replace(".", "")
+    .replace(/^./, (c) => c.toUpperCase());
+  return { day: date.getDate(), weekday };
+}
 
 function friendlyStatus(status?: string, late?: boolean) {
   if (late) return "Em atraso — ainda dá para preencher";
@@ -95,24 +117,35 @@ function answersEqual(a: AnswerMap, b: AnswerMap) {
 type PendingLeave = { kind: "back" } | { kind: "repeat"; repeat: () => void };
 
 export default function DiaryFillScreen() {
-  const { outcomeCode, adhoc } = useLocalSearchParams<{ outcomeCode: string; adhoc?: string }>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
+  const { outcomeCode, adhoc, date: dateParam } = useLocalSearchParams<{
+    outcomeCode: string;
+    adhoc?: string;
+    date?: string;
+  }>();
   const isAdhoc = adhoc === "1";
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
   const navigation = useNavigation();
+  const targetDate = typeof dateParam === "string" && dateParam ? dateParam : undefined;
 
   const [answers, setAnswers] = useState<AnswerMap>({});
   const [baseline, setBaseline] = useState<AnswerMap>({});
   const [error, setError] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveGuard, setLeaveGuard] = useState(true);
+  const [notifyNetwork, setNotifyNetwork] = useState(false);
+  const [alertMessage, setAlertMessage] = useState("");
   const pendingLeave = useRef<PendingLeave | null>(null);
 
+  const isCrisis = outcomeCode === "CRISIS";
   const dirty = useMemo(() => !answersEqual(answers, baseline), [answers, baseline]);
 
   const diaryQuery = useQuery({
-    queryKey: ["diary", patientId],
-    queryFn: () => getDiaryBoard(patientId!),
+    queryKey: ["diary", patientId, targetDate ?? "today"],
+    queryFn: () => getDiaryBoard(patientId!, targetDate),
     enabled: !!patientId && !isAdhoc,
   });
   const adhocQuery = useQuery({
@@ -188,21 +221,41 @@ export default function DiaryFillScreen() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!patientId || !card) throw new Error("Dados incompletos");
-      return saveDiaryCycle(patientId, {
+      const board = await saveDiaryCycle(patientId, {
         outcomeCode: card.outcomeCode,
-        date: isAdhoc ? undefined : diaryQuery.data?.date,
-        cycleId: card.cycleId,
+        date: targetDate ?? (isAdhoc ? undefined : diaryQuery.data?.date),
+        cycleId: isAdhoc ? null : card.cycleId,
         answers: answersToPayload(answers),
       });
+      if (isCrisis && notifyNetwork) {
+        await createCrisisAlert(patientId, {
+          message:
+            alertMessage.trim() ||
+            "Crise registrada pelo cuidador — a rede foi avisada junto com o registro.",
+          notifyContacts: true,
+        });
+      }
+      return board;
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["diary", patientId] });
+      await queryClient.invalidateQueries({ queryKey: ["diary-calendar", patientId] });
+      await queryClient.invalidateQueries({ queryKey: ["diary-history", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["adhoc", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["continuity", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["week-summary", patientId] });
       setBaseline(answers);
       if (!pendingLeave.current) {
         pendingLeave.current = { kind: "back" };
+      }
+      if (isCrisis && notifyNetwork) {
+        setLeaveGuard(false);
+        setLeaveOpen(false);
+        router.replace({
+          pathname: "/(app)/notified",
+          params: { count: "1" },
+        });
+        return;
       }
       finishLeave();
     },
@@ -246,6 +299,8 @@ export default function DiaryFillScreen() {
     );
   }
 
+  const dateBadge = dateBadgeParts(targetDate ?? diaryQuery.data?.date);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={styles.body}>
@@ -257,11 +312,22 @@ export default function DiaryFillScreen() {
           <PageHeading
             title={card.outcomeName}
             subtitle={
-              isAdhoc
-                ? "Quando quiser — pode registrar mais de uma vez"
-                : friendlyStatus(card.fillStatus, card.late)
+              isCrisis
+                ? "Registre o que aconteceu. Se quiser, avise a rede abaixo."
+                : isAdhoc
+                  ? "Quando quiser — pode registrar mais de uma vez"
+                  : friendlyStatus(card.fillStatus, card.late)
             }
             onBack={onBack}
+            right={
+              <View
+                style={styles.dateBadge}
+                accessibilityLabel={`${dateBadge.weekday} ${dateBadge.day}`}
+              >
+                <Text style={styles.dateWeekday}>{dateBadge.weekday}</Text>
+                <Text style={styles.dateDay}>{dateBadge.day}</Text>
+              </View>
+            }
           />
           {!card.editable ? <Muted>Neste momento este registro não pode ser editado.</Muted> : null}
           <ErrorText>{error}</ErrorText>
@@ -272,11 +338,64 @@ export default function DiaryFillScreen() {
             onChange={setAnswers}
             disabled={!card.editable}
           />
+
+          {isCrisis && card.editable ? (
+            <SoftPanel style={styles.crisisPanel}>
+              <Text style={styles.crisisTitle}>Avisar a rede de cuidado?</Text>
+              <Text style={styles.crisisSub}>
+                Opcional. Envia e-mail/SMS/push aos contatos marcados para crise, junto com este
+                registro.
+              </Text>
+              <Pressable
+                style={[styles.toggleRow, notifyNetwork && styles.toggleRowOn]}
+                onPress={() => setNotifyNetwork((v) => !v)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: notifyNetwork }}
+              >
+                <View style={[styles.checkbox, notifyNetwork && styles.checkboxOn]}>
+                  {notifyNetwork ? <Text style={styles.checkboxMark}>✓</Text> : null}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.toggleTitle}>Disparar alerta de crise ao salvar</Text>
+                  <Text style={styles.toggleHint}>Usa a rede cadastrada desta criança</Text>
+                </View>
+                <Users size={18} color={notifyNetwork ? colors.red : colors.muted} />
+              </Pressable>
+              {notifyNetwork ? (
+                <Field
+                  label="Mensagem para a rede (opcional)"
+                  value={alertMessage}
+                  onChangeText={setAlertMessage}
+                  placeholder="Onde está, o que precisa…"
+                />
+              ) : null}
+              <View style={styles.crisisActions}>
+                <Button tone="red" secondary onPress={() => Linking.openURL("tel:192")}>
+                  <Phone size={16} color={colors.red} />
+                  <Text style={styles.samuText}>Ligar 192 (SAMU)</Text>
+                </Button>
+                <Button
+                  label="Gerenciar contatos"
+                  secondary
+                  onPress={() =>
+                    router.push({ pathname: "/(app)/contacts", params: { context: "crise" } })
+                  }
+                />
+              </View>
+            </SoftPanel>
+          ) : null}
         </ScrollView>
 
         <View style={styles.stickyFooter}>
           <Button
-            label={saveMutation.isPending ? "Salvando…" : "Salvar"}
+            label={
+              saveMutation.isPending
+                ? "Salvando…"
+                : isCrisis && notifyNetwork
+                  ? "Salvar e avisar a rede"
+                  : "Salvar"
+            }
+            tone={isCrisis && notifyNetwork ? "red" : undefined}
             onPress={() => {
               pendingLeave.current = { kind: "back" };
               saveMutation.mutate();
@@ -301,8 +420,9 @@ export default function DiaryFillScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   body: { flex: 1 },
   screen: {
     paddingHorizontal: space.lg,
@@ -315,7 +435,55 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 10,
     borderTopWidth: 1,
-    borderTopColor: "#EFEDF8",
-    backgroundColor: "#FFFFFFF2",
+    borderTopColor: c.tabBarBorder,
+    backgroundColor: c.tabBar,
+  },
+  crisisPanel: { gap: 12, marginTop: 4 },
+  crisisTitle: { fontSize: 15, fontWeight: "700", color: c.textStrong },
+  crisisSub: { fontSize: 12, color: c.muted, lineHeight: 17 },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: c.line,
+    backgroundColor: c.softBrand,
+  },
+  toggleRowOn: { borderColor: c.red, backgroundColor: c.redSoft },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: c.inputBorder,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: c.card,
+  },
+  checkboxOn: { borderColor: c.red, backgroundColor: c.red },
+  checkboxMark: { color: c.card, fontSize: 13, fontWeight: "700" },
+  toggleTitle: { fontSize: 13, fontWeight: "700", color: c.textStrong },
+  toggleHint: { fontSize: 11, color: c.muted, marginTop: 2 },
+  crisisActions: { gap: 8 },
+  samuText: { marginLeft: 8, color: c.red, fontWeight: "700", fontSize: 13 },
+  dateBadge: { alignItems: "center", minWidth: 52 },
+  dateWeekday: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: c.primaryDark,
+    textTransform: "capitalize",
+    letterSpacing: 0.2,
+  },
+  dateDay: {
+    fontSize: 36,
+    fontWeight: "800",
+    color: c.primary,
+    letterSpacing: -1.2,
+    lineHeight: 38,
+    marginTop: 1,
   },
 });
+}
+

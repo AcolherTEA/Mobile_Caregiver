@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,10 +7,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { getDiaryBoard } from "../../src/api/diary";
 import { Button, Loading, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 /** Lista desfechos WEEKLY/MONTHLY pendentes do board (perguntas dinâmicas). */
 export default function WeeklyScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const patientId = usePatientStore((s) => s.selectedPatientId);
 
   const diaryQuery = useQuery({
@@ -66,17 +71,18 @@ export default function WeeklyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     paddingHorizontal: space.lg,
     paddingBottom: space.lg,
   },
   card: {
     borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    backgroundColor: "#FAF8FF",
+    borderColor: c.inputBorder,
+    backgroundColor: c.softBrand,
     borderRadius: 16,
     padding: 16,
     gap: 6,
@@ -84,9 +90,11 @@ const styles = StyleSheet.create({
   question: {
     fontSize: 18,
     fontWeight: "700",
-    color: colors.textStrong,
+    color: c.textStrong,
     lineHeight: 26,
   },
-  hint: { fontSize: 12, color: colors.muted },
-  empty: { color: colors.muted, fontSize: 13 },
+  hint: { fontSize: 12, color: c.muted },
+  empty: { color: c.muted, fontSize: 13 },
 });
+}
+

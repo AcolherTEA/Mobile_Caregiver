@@ -1,10 +1,12 @@
+import { useMemo } from "react";
 import { router } from "expo-router";
 import { Phone } from "lucide-react-native";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Button, PageHeading } from "../../src/components/ui";
-import { colors, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 const steps = [
   { n: "1", title: "Segurança primeiro", body: "Afaste objetos perigosos e reduza estímulos." },
@@ -14,6 +16,9 @@ const steps = [
 ];
 
 export default function GuideScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <PageHeading title="Guia rápido" subtitle="Em crise e no dia a dia" onBack={() => router.back()} />
@@ -25,7 +30,21 @@ export default function GuideScreen() {
             <Phone size={16} color="#fff" />
             <Text style={{ color: "#fff", fontWeight: "700", marginLeft: 8 }}>SAMU 192</Text>
           </Button>
-          <Button label="Abrir alerta de crise" secondary onPress={() => router.push("/(app)/crisis")} />
+          <Button
+            label="Avisar a rede agora (alerta)"
+            secondary
+            onPress={() => router.push("/(app)/crisis")}
+          />
+          <Button
+            label="Registrar crise"
+            secondary
+            onPress={() =>
+              router.push({
+                pathname: "/(app)/diary-fill",
+                params: { outcomeCode: "CRISIS", adhoc: "1" },
+              })
+            }
+          />
         </View>
         {steps.map((s) => (
           <View key={s.n} style={styles.step}>
@@ -43,17 +62,18 @@ export default function GuideScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingTop: space.sm },
-  alert: { backgroundColor: "#FFF0F1", borderRadius: 19, padding: 17, gap: 10, marginBottom: 12 },
-  alertTitle: { fontSize: 18, fontWeight: "700", color: "#D1434A" },
-  alertBody: { fontSize: 11, color: "#AB7A83", marginBottom: 8 },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.sm },
+  alert: { backgroundColor: c.redSoft, borderRadius: 19, padding: 17, gap: 10, marginBottom: 12 },
+  alertTitle: { fontSize: 18, fontWeight: "700", color: c.red },
+  alertBody: { fontSize: 11, color: c.muted, marginBottom: 8 },
   step: {
     flexDirection: "row",
     gap: 11,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
     borderRadius: 14,
     padding: 12,
   },
@@ -61,13 +81,15 @@ const styles = StyleSheet.create({
     width: 31,
     height: 31,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: c.card,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: c.line,
   },
   numText: { fontSize: 11, fontWeight: "700", color: "#169A8C" },
-  stepTitle: { fontSize: 12, fontWeight: "700", color: "#23313C" },
-  stepBody: { fontSize: 9, color: colors.muted, marginTop: 3 },
+  stepTitle: { fontSize: 12, fontWeight: "700", color: c.textStrong },
+  stepBody: { fontSize: 9, color: c.muted, marginTop: 3 },
 });
+}
+

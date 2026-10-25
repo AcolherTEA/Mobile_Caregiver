@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -12,12 +12,25 @@ import {
   updateCareContact,
   type CareContact,
 } from "../../src/api/careNetwork";
-import { Button, Chip, ErrorText, Field, Loading, PageHeading } from "../../src/components/ui";
+import {
+  Button,
+  ErrorText,
+  Field,
+  Loading,
+  OptionSelect,
+  PageHeading,
+  PhoneField,
+} from "../../src/components/ui";
+import { maskPhoneBr, phoneBrToDigits } from "../../src/lib/masks";
 import { initials } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
-import { colors, softTone, space } from "../../src/theme";
+import { space, type ThemeColors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function ContactsScreen() {
+  const { colors, softTone } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const { context } = useLocalSearchParams<{ context?: string }>();
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
@@ -39,10 +52,11 @@ export default function ContactsScreen() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
+      const digits = phoneBrToDigits(phone);
       const body = {
         name: name.trim(),
         role: role.trim() || "Contato",
-        phone: phone.trim() || null,
+        phone: digits || null,
         email: email.trim() || null,
         notifyOnCrisis,
       };
@@ -76,7 +90,7 @@ export default function ContactsScreen() {
     setEditing(c);
     setName(c.name);
     setRole(c.role);
-    setPhone(c.phone ?? "");
+    setPhone(c.phone ? maskPhoneBr(c.phone) : "");
     setEmail(c.email ?? "");
     setNotifyOnCrisis(c.notifyOnCrisis);
   };
@@ -107,8 +121,8 @@ export default function ContactsScreen() {
 
         {(contactsQuery.data ?? []).map((c) => (
           <View key={c.id} style={styles.card}>
-            <View style={[styles.avatar, { backgroundColor: softTone.purple.bg }]}>
-              <Text style={{ color: softTone.purple.fg, fontWeight: "700" }}>{initials(c.name)}</Text>
+            <View style={[styles.avatar, { backgroundColor: softTone.primary.bg }]}>
+              <Text style={{ color: softTone.primary.fg, fontWeight: "700" }}>{initials(c.name)}</Text>
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{c.name}</Text>
@@ -157,20 +171,17 @@ export default function ContactsScreen() {
         <Text style={styles.section}>{editing ? "Editar contato" : "Novo contato"}</Text>
         <Field label="Nome" value={name} onChangeText={setName} />
         <Field label="Papel" value={role} onChangeText={setRole} placeholder="Mãe, escola, terapeuta…" />
-        <Field label="Telefone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <PhoneField label="Telefone" value={phone} onChangeText={setPhone} />
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-        <View style={styles.chips}>
-          <Chip
-            label="Avisar em crise"
-            selected={notifyOnCrisis}
-            onPress={() => setNotifyOnCrisis(true)}
-          />
-          <Chip
-            label="Não avisar"
-            selected={!notifyOnCrisis}
-            onPress={() => setNotifyOnCrisis(false)}
-          />
-        </View>
+        <OptionSelect
+          label="Alerta de crise"
+          value={notifyOnCrisis ? "yes" : "no"}
+          options={[
+            { value: "yes", label: "Avisar em crise" },
+            { value: "no", label: "Não avisar" },
+          ]}
+          onChange={(v) => setNotifyOnCrisis(v === "yes")}
+        />
         <View style={styles.row}>
           <Button
             label={saveMutation.isPending ? "Salvando…" : editing ? "Salvar" : "Adicionar"}
@@ -184,23 +195,24 @@ export default function ContactsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+  safe: { flex: 1, backgroundColor: c.bg },
   scroll: {
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     paddingBottom: 40,
     gap: 12,
   },
-  hint: { color: colors.muted },
+  hint: { color: c.muted },
   card: {
     flexDirection: "row",
     gap: 12,
     padding: 14,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: "#B9A8E8",
-    backgroundColor: "#FAF8FF",
+    borderColor: c.inputBorder,
+    backgroundColor: c.softBrand,
   },
   avatar: {
     width: 44,
@@ -209,11 +221,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  name: { fontWeight: "700", color: colors.textStrong, fontSize: 14 },
-  meta: { fontSize: 11, color: colors.muted, marginTop: 2 },
+  name: { fontWeight: "700", color: c.textStrong, fontSize: 14 },
+  meta: { fontSize: 11, color: c.muted, marginTop: 2 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 8 },
-  link: { color: colors.primary, fontWeight: "600", fontSize: 12 },
-  section: { fontWeight: "800", color: colors.primary, marginTop: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  link: { color: c.primary, fontWeight: "600", fontSize: 12 },
+  section: { fontWeight: "800", color: c.primary, marginTop: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });
+}
+

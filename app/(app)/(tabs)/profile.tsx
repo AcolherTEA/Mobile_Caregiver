@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { router } from "expo-router";
 import {
   Bell,
@@ -8,17 +9,21 @@ import {
   ListChecks,
   Users,
   CalendarHeart,
+  Moon,
+  Sun,
+  Monitor,
 } from "lucide-react-native";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
 import { Logo } from "../../../src/components/Logo";
-import { Avatar, Button, Eyebrow } from "../../../src/components/ui";
+import { Avatar, Button } from "../../../src/components/ui";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { space, type ThemeColors, type ThemePreference } from "../../../src/theme";
+import { useTheme } from "../../../src/theme/ThemeProvider";
 
 const links = [
   { href: "/(app)/my-week", label: "Minha semana", icon: CalendarHeart, hint: "Presença e encorajamento" },
@@ -29,7 +34,20 @@ const links = [
   { href: "/(app)/reminder-settings", label: "Lembretes no celular", icon: Bell, hint: "Preferências locais" },
 ] as const;
 
+const APPEARANCE: {
+  value: ThemePreference;
+  label: string;
+  Icon: typeof Sun;
+}[] = [
+  { value: "light", label: "Claro", Icon: Sun },
+  { value: "dark", label: "Escuro", Icon: Moon },
+  { value: "system", label: "Sistema", Icon: Monitor },
+];
+
 export default function ProfileScreen() {
+  const { colors, preference, setPreference } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const session = useAuthStore((s) => s.session);
   const clear = useAuthStore((s) => s.clearSession);
   const clearPatient = usePatientStore((s) => s.setSelectedPatientId);
@@ -46,13 +64,33 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.card}>
-          <Avatar label={initials(user?.fullName ?? "C")} size={72} tone="purple" />
+          <Avatar label={initials(user?.fullName ?? "C")} size={72} tone="primary" />
           <Text style={styles.name}>{user?.fullName ?? "Cuidador"}</Text>
           <Text style={styles.email}>{user?.email}</Text>
           <Text style={styles.tag}>Cuidador</Text>
         </View>
 
-        <Eyebrow>Conta e cuidado</Eyebrow>
+        <Text style={styles.sectionLabel}>Aparência</Text>
+        <View style={styles.themeRow}>
+          {APPEARANCE.map(({ value, label, Icon }) => {
+            const on = preference === value;
+            return (
+              <Pressable
+                key={value}
+                style={[styles.themeChip, on && styles.themeChipOn]}
+                onPress={() => setPreference(value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Tema ${label}`}
+              >
+                <Icon size={16} color={on ? colors.onPrimary : colors.primary} />
+                <Text style={[styles.themeChipText, on && styles.themeChipTextOn]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.sectionLabel}>Conta e cuidado</Text>
         {links.map((item) => (
           <Pressable key={item.href} style={styles.row} onPress={() => router.push(item.href as never)}>
             <View style={styles.iconWrap}>
@@ -62,7 +100,7 @@ export default function ProfileScreen() {
               <Text style={styles.rowTitle}>{item.label}</Text>
               <Text style={styles.rowHint}>{item.hint}</Text>
             </View>
-            <ChevronRight size={18} color="#9B89B4" />
+            <ChevronRight size={18} color={colors.muted} />
           </Pressable>
         ))}
 
@@ -75,7 +113,7 @@ export default function ProfileScreen() {
         </View>
 
         <Button secondary onPress={onLogout}>
-          <LogOut size={16} color="#B36779" />
+          <LogOut size={16} color={colors.red} />
           <Text style={styles.logout}>Sair</Text>
         </Button>
       </ScrollView>
@@ -83,55 +121,104 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: space.lg, paddingBottom: 40 },
-  card: {
-    alignItems: "center",
-    paddingVertical: 23,
-    borderRadius: 23,
-    backgroundColor: "#FBF8FF",
-  },
-  name: { fontSize: 18, fontWeight: "700", marginTop: 16, color: colors.textStrong },
-  email: { color: "#9A87AE", fontSize: 11, marginTop: 7 },
-  tag: {
-    marginTop: 13,
-    fontSize: 9,
-    color: colors.primary,
-    backgroundColor: "#EEE7FF",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 5,
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 15,
-    padding: 14,
-    marginBottom: 10,
-  },
-  iconWrap: {
-    width: 35,
-    height: 35,
-    borderRadius: 10,
-    backgroundColor: colors.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rowTitle: { fontSize: 12, fontWeight: "700", color: "#25213B" },
-  rowHint: { fontSize: 9, color: "#94889F", marginTop: 2 },
-  brand: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginVertical: 25,
-  },
-  brandName: { fontSize: 13, color: "#A393B4" },
-  brandSub: { fontSize: 9, color: "#A393B4", marginTop: 4 },
-  logout: { color: "#B36779", fontWeight: "600", fontSize: 13, marginLeft: 8 },
-});
+function makeStyles(c: ThemeColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: c.bg },
+    scroll: { padding: space.lg, paddingBottom: 40 },
+    card: {
+      alignItems: "center",
+      paddingVertical: 23,
+      borderRadius: 23,
+      backgroundColor: c.softBrand,
+    },
+    name: { fontSize: 18, fontWeight: "700", marginTop: 16, color: c.textStrong },
+    email: { color: c.muted, fontSize: 11, marginTop: 7 },
+    tag: {
+      marginTop: 13,
+      fontSize: 9,
+      color: c.primary,
+      backgroundColor: c.primarySoft,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 5,
+      overflow: "hidden",
+    },
+    sectionLabel: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: c.muted,
+      lineHeight: 20,
+      marginTop: 20,
+      marginBottom: 10,
+      paddingVertical: 2,
+      overflow: "visible",
+    },
+    themeRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 8,
+    },
+    themeChip: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 12,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: c.inputBorder,
+      backgroundColor: c.softBrand,
+    },
+    themeChipOn: {
+      backgroundColor: c.primary,
+      borderColor: c.primary,
+    },
+    themeChipText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.primary,
+      lineHeight: 16,
+      overflow: "visible",
+    },
+    themeChipTextOn: {
+      color: c.onPrimary,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 15,
+      padding: 14,
+      marginBottom: 10,
+    },
+    iconWrap: {
+      width: 35,
+      height: 35,
+      borderRadius: 10,
+      backgroundColor: c.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    rowTitle: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: c.textStrong,
+      lineHeight: 18,
+      overflow: "visible",
+    },
+    rowHint: { fontSize: 11, color: c.muted, marginTop: 2, lineHeight: 15 },
+    brand: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginVertical: 25,
+    },
+    brandName: { fontSize: 13, color: c.muted },
+    brandSub: { fontSize: 9, color: c.muted, marginTop: 4 },
+    logout: { color: c.red, fontWeight: "600", fontSize: 13, marginLeft: 8 },
+  });
+}

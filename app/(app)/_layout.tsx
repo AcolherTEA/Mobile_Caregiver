@@ -2,11 +2,12 @@ import { Redirect, Stack } from "expo-router";
 
 import { Loading } from "../../src/components/ui";
 import { useAuthStore } from "../../src/stores/authStore";
-import { colors } from "../../src/theme";
+import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function AppLayout() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const session = useAuthStore((s) => s.session);
+  const { colors } = useTheme();
 
   if (!hydrated) return <Loading />;
   if (!session) return <Redirect href="/(auth)/welcome" />;
@@ -28,6 +29,7 @@ export default function AppLayout() {
       <Stack.Screen name="adhoc" />
       <Stack.Screen name="notifications" />
       <Stack.Screen name="crisis" />
+      <Stack.Screen name="crisis-register" />
       <Stack.Screen name="incident" />
       <Stack.Screen name="contacts" />
       <Stack.Screen name="guide" />
@@ -36,6 +38,7 @@ export default function AppLayout() {
       <Stack.Screen name="ffq" />
       <Stack.Screen name="attach" />
       <Stack.Screen name="day" />
+      <Stack.Screen name="medication-admin" />
       <Stack.Screen name="reminder-settings" />
       <Stack.Screen name="record" />
       <Stack.Screen name="notified" />

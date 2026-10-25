@@ -1,30 +1,35 @@
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import { Platform } from "react-native";
 
 import { registerPushToken } from "../api/notificationsApi";
 
-/** Push remoto não funciona no Expo Go Android desde SDK 53; o import do pacote ainda crashava (TopicSubscription). */
+/** Push remoto indisponível no Expo Go Android desde SDK 53; locais ainda funcionam. */
 const isExpoGoAndroid =
   Constants.appOwnership === "expo" && Platform.OS === "android";
 
 type NotificationsModule = typeof import("expo-notifications");
 
 let notificationsPromise: Promise<NotificationsModule | null> | null = null;
+let responseSub: { remove: () => void } | null = null;
 
 async function getNotifications(): Promise<NotificationsModule | null> {
-  if (isExpoGoAndroid) return null;
   if (!notificationsPromise) {
     notificationsPromise = import("expo-notifications")
       .then((Notifications) => {
-        Notifications.setNotificationHandler({
-          handleNotification: async () => ({
-            shouldShowAlert: true,
-            shouldPlaySound: true,
-            shouldSetBadge: false,
-            shouldShowBanner: true,
-            shouldShowList: true,
-          }),
-        });
+        try {
+          Notifications.setNotificationHandler({
+            handleNotification: async () => ({
+              shouldShowAlert: true,
+              shouldPlaySound: true,
+              shouldSetBadge: false,
+              shouldShowBanner: true,
+              shouldShowList: true,
+            }),
+          });
+        } catch {
+          // ignore handler setup failures
+        }
         return Notifications;
       })
       .catch(() => null);
@@ -32,16 +37,80 @@ async function getNotifications(): Promise<NotificationsModule | null> {
   return notificationsPromise;
 }
 
+function openFromNotificationData(data: Record<string, unknown> | undefined) {
+  if (!data) return;
+  const kind = String(data.kind ?? data.type ?? "");
+  if (
+    kind.includes("MEDICATION_DUE") ||
+    data.medicationId ||
+    data.medicationTimeId
+  ) {
+    router.push({
+      pathname: "/(app)/medication-admin",
+      params: {
+        medicationId: data.medicationId ? String(data.medicationId) : undefined,
+        medicationTimeId: data.medicationTimeId ? String(data.medicationTimeId) : undefined,
+      },
+    });
+    return;
+  }
+  if (kind.includes("DIARY_DUE") || data.outcomeCode) {
+    router.push({
+      pathname: "/(app)/diary-fill",
+      params: { outcomeCode: String(data.outcomeCode ?? "") },
+    });
+    return;
+  }
+  if (kind.includes("CARE_REMINDER")) {
+    router.push("/(app)/reminders");
+  }
+}
+
+/** Escuta toque em notificação local/remota. */
+export async function attachNotificationResponseListener(): Promise<() => void> {
+  const Notifications = await getNotifications();
+  if (!Notifications) return () => undefined;
+  try {
+    if (responseSub) {
+      responseSub.remove();
+      responseSub = null;
+    }
+    responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as
+        | Record<string, unknown>
+        | undefined;
+      openFromNotificationData(data);
+    });
+    const last = await Notifications.getLastNotificationResponseAsync();
+    if (last) {
+      openFromNotificationData(
+        last.notification.request.content.data as Record<string, unknown> | undefined,
+      );
+    }
+  } catch {
+    return () => undefined;
+  }
+  return () => {
+    responseSub?.remove();
+    responseSub = null;
+  };
+}
+
 export async function ensurePushPermissions(): Promise<boolean> {
   const Notifications = await getNotifications();
   if (!Notifications) return false;
-  const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  const requested = await Notifications.requestPermissionsAsync();
-  return requested.granted;
+  try {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    const requested = await Notifications.requestPermissionsAsync();
+    return requested.granted;
+  } catch {
+    return false;
+  }
 }
 
 export async function getExpoPushToken(): Promise<string | null> {
+  if (isExpoGoAndroid) return null;
   const Notifications = await getNotifications();
   if (!Notifications) return null;
   const granted = await ensurePushPermissions();
@@ -60,14 +129,17 @@ export async function registerPushTokenWithApi(): Promise<{
   registeredOnApi: boolean;
   message: string;
 }> {
+  void import("./reminderSync").then((m) => m.syncLocalRemindersFromApi()).catch(() => undefined);
+
   if (isExpoGoAndroid) {
     return {
       granted: false,
       registeredOnApi: false,
       message:
-        "No Expo Go Android o push remoto não está disponível. O restante do app funciona normalmente.",
+        "No Expo Go Android o push remoto não está disponível. Lembretes locais continuam ativos.",
     };
   }
+
   const expoPushToken = await getExpoPushToken();
   if (!expoPushToken) {
     return {
@@ -91,3 +163,8 @@ export async function registerPushTokenWithApi(): Promise<{
     };
   }
 }
+
+export {
+  startReminderSyncOnAppState,
+  syncLocalRemindersFromApi,
+} from "./reminderSync";
