@@ -5,7 +5,7 @@ export default function FfqScreen() {
   return (
     <Redirect
       href={{
-        pathname: "/(app)/(tabs)/diary-fill",
+        pathname: "/(app)/diary-fill",
         params: { outcomeCode: "FEEDING" },
       }}
     />

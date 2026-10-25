@@ -107,7 +107,7 @@ export default function HistoryScreen() {
                   style={[styles.card, { backgroundColor: tone.bg, borderColor: `${tone.fg}44` }]}
                   onPress={() =>
                     router.push({
-                      pathname: "/(app)/(tabs)/diary-fill",
+                      pathname: "/(app)/diary-fill",
                       params: { outcomeCode: e.outcomeCode },
                     })
                   }
@@ -168,7 +168,7 @@ export default function HistoryScreen() {
         ) : null}
 
         {tab === "anexos" ? (
-          <Pressable style={styles.attachCta} onPress={() => router.push("/(app)/(tabs)/attach")}>
+          <Pressable style={styles.attachCta} onPress={() => router.push("/(app)/attach")}>
             <Paperclip size={18} color={colors.primary} />
             <Text style={styles.attachText}>Abrir anexos</Text>
           </Pressable>

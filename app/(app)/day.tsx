@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Button, PageHeading, SoftPanel } from "../../../src/components/ui";
-import { entriesKey, localDate, readLocal, typeTone, type CareEntry } from "../../../src/local/careData";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, softTone, space } from "../../../src/theme";
+import { Button, PageHeading, SoftPanel } from "../../src/components/ui";
+import { entriesKey, localDate, readLocal, typeTone, type CareEntry } from "../../src/local/careData";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, softTone, space } from "../../src/theme";
 
 export default function DayScreen() {
   const patientId = usePatientStore((s) => s.selectedPatientId);

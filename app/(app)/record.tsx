@@ -20,7 +20,7 @@ export default function RecordRedirect() {
   return (
     <Redirect
       href={{
-        pathname: "/(app)/(tabs)/diary-fill",
+        pathname: "/(app)/diary-fill",
         params: { outcomeCode: code, ...(isAdhoc ? { adhoc: "1" } : {}) },
       }}
     />

@@ -3,10 +3,10 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getNotificationPreferences, updateNotificationPreferences } from "../../../src/api/notificationsApi";
-import { Button, Field, PageHeading, SoftPanel } from "../../../src/components/ui";
-import { registerPushTokenWithApi } from "../../../src/lib/notifications";
-import { colors, space } from "../../../src/theme";
+import { getNotificationPreferences, updateNotificationPreferences } from "../../src/api/notificationsApi";
+import { Button, Field, PageHeading, SoftPanel } from "../../src/components/ui";
+import { registerPushTokenWithApi } from "../../src/lib/notifications";
+import { colors, space } from "../../src/theme";
 
 export default function ReminderSettingsScreen() {
   const [quietStart, setQuietStart] = useState("22:00");

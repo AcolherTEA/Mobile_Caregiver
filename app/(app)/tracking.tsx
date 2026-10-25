@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { listMonitors, listOutcomeCatalog, saveMonitors } from "../../../src/api/diary";
-import type { OutcomeCadence } from "../../../src/api/types";
-import { Button, ErrorText, Loading, PageHeading, SelectionBox } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { authErrorMessage } from "../../src/api/auth";
+import { listMonitors, listOutcomeCatalog, saveMonitors } from "../../src/api/diary";
+import type { OutcomeCadence } from "../../src/api/types";
+import { Button, ErrorText, Loading, PageHeading, SelectionBox } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 export default function TrackingScreen() {
   const patientId = usePatientStore((s) => s.selectedPatientId);
@@ -91,7 +91,7 @@ export default function TrackingScreen() {
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <PageHeading title="O que acompanhar" onBack={() => router.back()} />
         <Text style={styles.hint}>Selecione uma criança primeiro.</Text>
-        <Button label="Ir para crianças" onPress={() => router.replace("/(app)/(tabs)/children")} />
+        <Button label="Ir para crianças" onPress={() => router.replace("/(app)/children")} />
       </SafeAreaView>
     );
   }

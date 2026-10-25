@@ -5,7 +5,7 @@ export default function IncidentScreen() {
   return (
     <Redirect
       href={{
-        pathname: "/(app)/(tabs)/diary-fill",
+        pathname: "/(app)/diary-fill",
         params: { outcomeCode: "INTERCURRENCE", adhoc: "1" },
       }}
     />

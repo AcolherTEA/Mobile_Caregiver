@@ -4,11 +4,11 @@ import { router } from "expo-router";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { deleteAttachment, listAttachments, uploadAttachment } from "../../../src/api/attachments";
-import { Button, ErrorText, Loading, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { authErrorMessage } from "../../src/api/auth";
+import { deleteAttachment, listAttachments, uploadAttachment } from "../../src/api/attachments";
+import { Button, ErrorText, Loading, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 export default function AttachScreen() {
   const patientId = usePatientStore((s) => s.selectedPatientId);

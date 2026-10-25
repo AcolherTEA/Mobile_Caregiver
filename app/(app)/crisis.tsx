@@ -5,11 +5,11 @@ import { useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { createCrisisAlert } from "../../../src/api/careNetwork";
-import { Button, ErrorText, Field, SoftPanel } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors } from "../../../src/theme";
+import { authErrorMessage } from "../../src/api/auth";
+import { createCrisisAlert } from "../../src/api/careNetwork";
+import { Button, ErrorText, Field, SoftPanel } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors } from "../../src/theme";
 
 export default function CrisisScreen() {
   const patientId = usePatientStore((s) => s.selectedPatientId);
@@ -30,7 +30,7 @@ export default function CrisisScreen() {
         `Alerta registrado. ${res.notificationsEnqueued ?? 0} notificação(ões) enfileirada(s).`,
       );
       router.push({
-        pathname: "/(app)/(tabs)/notified",
+        pathname: "/(app)/notified",
         params: { count: String(res.notificationsEnqueued ?? 0) },
       });
     },
@@ -83,7 +83,7 @@ export default function CrisisScreen() {
           label="Gerenciar contatos desta criança"
           secondary
           onPress={() =>
-            router.push({ pathname: "/(app)/(tabs)/contacts", params: { context: "crise" } })
+            router.push({ pathname: "/(app)/contacts", params: { context: "crise" } })
           }
         />
         <Button
@@ -91,7 +91,7 @@ export default function CrisisScreen() {
           secondary
           onPress={() =>
             router.push({
-              pathname: "/(app)/(tabs)/diary-fill",
+              pathname: "/(app)/diary-fill",
               params: { outcomeCode: "CRISIS", adhoc: "1" },
             })
           }
@@ -102,7 +102,7 @@ export default function CrisisScreen() {
             aconteceu — sem julgamento.
           </Text>
         </SoftPanel>
-        <Button label="Ir para o guia" secondary onPress={() => router.push("/(app)/(tabs)/guide")} />
+        <Button label="Ir para o guia" secondary onPress={() => router.push("/(app)/guide")} />
       </ScrollView>
     </View>
   );

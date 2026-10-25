@@ -3,18 +3,18 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { getPatient, listClinicalCatalog, updatePatient } from "../../../src/api/patients";
+import { authErrorMessage } from "../../src/api/auth";
+import { getPatient, listClinicalCatalog, updatePatient } from "../../src/api/patients";
 import type {
   AllergyBody,
   AllergyType,
   AutismSupportLevel,
   ClinicalTraitBody,
   PatientSex,
-} from "../../../src/api/types";
-import { Button, ErrorText, Field, Loading, Muted, Title } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+} from "../../src/api/types";
+import { Button, ErrorText, Field, Loading, Muted, Title } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 const PLACEHOLDERS = new Set(["a definir", "pendente", "a_definir"]);
 
@@ -133,7 +133,7 @@ export default function CompleteProfileScreen() {
       await queryClient.invalidateQueries({ queryKey: ["patient", patientId] });
       setSelected(patient.id);
       if (patient.profileStatus === "COMPLETE") {
-        router.replace("/(app)/(tabs)/tracking");
+        router.replace("/(app)/tracking");
       } else {
         router.replace("/(app)/(tabs)/home");
       }
@@ -145,7 +145,7 @@ export default function CompleteProfileScreen() {
     return (
       <View style={styles.screen}>
         <Muted>Selecione uma criança.</Muted>
-        <Button label="Ir para crianças" onPress={() => router.replace("/(app)/(tabs)/children")} />
+        <Button label="Ir para crianças" onPress={() => router.replace("/(app)/children")} />
       </View>
     );
   }

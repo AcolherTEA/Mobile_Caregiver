@@ -4,24 +4,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
+import { authErrorMessage } from "../../src/api/auth";
 import {
   getDiaryBoard,
   getOutcomeByCode,
   listAdhocOutcomes,
   saveDiaryCycle,
-} from "../../../src/api/diary";
-import type { DiaryCard, DiaryField } from "../../../src/api/types";
-import { ConfirmSaveModal } from "../../../src/components/ConfirmSaveModal";
+} from "../../src/api/diary";
+import type { DiaryCard, DiaryField } from "../../src/api/types";
+import { ConfirmSaveModal } from "../../src/components/ConfirmSaveModal";
 import {
   answersFromCard,
   answersToPayload,
   DynamicOutcomeForm,
   type AnswerMap,
-} from "../../../src/components/DynamicOutcomeForm";
-import { Button, ErrorText, Loading, Muted, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+} from "../../src/components/DynamicOutcomeForm";
+import { Button, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 function friendlyStatus(status?: string, late?: boolean) {
   if (late) return "Em atraso — ainda dá para preencher";
@@ -92,10 +92,7 @@ function answersEqual(a: AnswerMap, b: AnswerMap) {
   return true;
 }
 
-type PendingLeave =
-  | { kind: "back" }
-  | { kind: "repeat"; repeat: () => void }
-  | { kind: "tab"; name: string };
+type PendingLeave = { kind: "back" } | { kind: "repeat"; repeat: () => void };
 
 export default function DiaryFillScreen() {
   const { outcomeCode, adhoc } = useLocalSearchParams<{ outcomeCode: string; adhoc?: string }>();
@@ -180,10 +177,6 @@ export default function DiaryFillScreen() {
         pending.repeat();
         return;
       }
-      if (pending?.kind === "tab") {
-        navigation.navigate(pending.name as never);
-        return;
-      }
       if (navigation.canGoBack()) {
         router.back();
       } else {
@@ -223,25 +216,6 @@ export default function DiaryFillScreen() {
     pendingLeave.current = { kind: "repeat", repeat };
     setLeaveOpen(true);
   });
-
-  useEffect(() => {
-    const parent = navigation.getParent();
-    if (!parent) return;
-    const unsub = parent.addListener(
-      "tabPress" as never,
-      ((e: { preventDefault: () => void; target?: string }) => {
-        if (!shouldBlockLeave) return;
-        e.preventDefault();
-        const state = parent.getState() as {
-          routes: Array<{ key: string; name: string }>;
-        };
-        const route = state.routes.find((r) => r.key === e.target);
-        pendingLeave.current = { kind: "tab", name: route?.name ?? "daily" };
-        setLeaveOpen(true);
-      }) as never,
-    );
-    return unsub;
-  }, [navigation, shouldBlockLeave]);
 
   const onBack = () => {
     if (shouldBlockLeave) {

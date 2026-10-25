@@ -3,8 +3,8 @@ import { Phone } from "lucide-react-native";
 import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Button, PageHeading } from "../../../src/components/ui";
-import { colors, space } from "../../../src/theme";
+import { Button, PageHeading } from "../../src/components/ui";
+import { colors, space } from "../../src/theme";
 
 const steps = [
   { n: "1", title: "Segurança primeiro", body: "Afaste objetos perigosos e reduza estímulos." },
@@ -25,7 +25,7 @@ export default function GuideScreen() {
             <Phone size={16} color="#fff" />
             <Text style={{ color: "#fff", fontWeight: "700", marginLeft: 8 }}>SAMU 192</Text>
           </Button>
-          <Button label="Abrir alerta de crise" secondary onPress={() => router.push("/(app)/(tabs)/crisis")} />
+          <Button label="Abrir alerta de crise" secondary onPress={() => router.push("/(app)/crisis")} />
         </View>
         {steps.map((s) => (
           <View key={s.n} style={styles.step}>

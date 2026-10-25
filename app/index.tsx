@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Loading } from "../src/components/ui";
 import { useAuthStore } from "../src/stores/authStore";
@@ -10,6 +10,7 @@ export default function Index() {
   const session = useAuthStore((s) => s.session);
   const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
   const [patientReady, setPatientReady] = useState(() => usePatientStore.persist.hasHydrated());
+  const lastTarget = useRef<string | null>(null);
 
   useEffect(() => {
     const unsub = usePatientStore.persist.onFinishHydration(() => setPatientReady(true));
@@ -19,15 +20,16 @@ export default function Index() {
 
   useEffect(() => {
     if (!hydrated || !patientReady) return;
-    if (!session) {
-      router.replace("/(auth)/welcome");
-      return;
-    }
-    if (!selectedPatientId) {
-      router.replace("/(app)/(tabs)/children");
-      return;
-    }
-    router.replace("/(app)/(tabs)/home");
+
+    const target = !session
+      ? "/(auth)/welcome"
+      : !selectedPatientId
+        ? "/(app)/children"
+        : "/(app)/(tabs)/home";
+
+    if (lastTarget.current === target) return;
+    lastTarget.current = target;
+    router.replace(target as never);
   }, [hydrated, patientReady, session, selectedPatientId]);
 
   return <Loading />;

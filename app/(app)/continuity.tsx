@@ -3,11 +3,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { getContinuity } from "../../../src/api/diary";
-import { Card, ErrorText, Loading, Muted, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { authErrorMessage } from "../../src/api/auth";
+import { getContinuity } from "../../src/api/diary";
+import { Card, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 function slotLabel(status?: string) {
   switch (status) {

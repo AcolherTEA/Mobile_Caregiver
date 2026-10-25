@@ -3,11 +3,11 @@ import { router } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getWeekSummary } from "../../../src/api/diary";
-import { Button, Loading, PageHeading, SoftPanel } from "../../../src/components/ui";
-import { localDate } from "../../../src/local/careData";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { getWeekSummary } from "../../src/api/diary";
+import { Button, Loading, PageHeading, SoftPanel } from "../../src/components/ui";
+import { localDate } from "../../src/local/careData";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 function mondayOf(date = new Date()) {
   const d = new Date(date);

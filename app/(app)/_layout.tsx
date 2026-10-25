@@ -19,6 +19,26 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="children" />
+      <Stack.Screen name="tracking" />
+      <Stack.Screen name="reminders" />
+      <Stack.Screen name="diary-fill" />
+      <Stack.Screen name="complete-profile" />
+      <Stack.Screen name="continuity" />
+      <Stack.Screen name="adhoc" />
+      <Stack.Screen name="notifications" />
+      <Stack.Screen name="crisis" />
+      <Stack.Screen name="incident" />
+      <Stack.Screen name="contacts" />
+      <Stack.Screen name="guide" />
+      <Stack.Screen name="my-week" />
+      <Stack.Screen name="weekly" />
+      <Stack.Screen name="ffq" />
+      <Stack.Screen name="attach" />
+      <Stack.Screen name="day" />
+      <Stack.Screen name="reminder-settings" />
+      <Stack.Screen name="record" />
+      <Stack.Screen name="notified" />
     </Stack>
   );
 }

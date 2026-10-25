@@ -4,18 +4,18 @@ import { useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
+import { authErrorMessage } from "../../src/api/auth";
 import {
   createCareContact,
   deleteCareContact,
   listCareContacts,
   updateCareContact,
   type CareContact,
-} from "../../../src/api/careNetwork";
-import { Button, Chip, ErrorText, Field, Loading, PageHeading } from "../../../src/components/ui";
-import { initials } from "../../../src/local/careData";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, softTone, space } from "../../../src/theme";
+} from "../../src/api/careNetwork";
+import { Button, Chip, ErrorText, Field, Loading, PageHeading } from "../../src/components/ui";
+import { initials } from "../../src/local/careData";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, softTone, space } from "../../src/theme";
 
 export default function ContactsScreen() {
   const { context } = useLocalSearchParams<{ context?: string }>();

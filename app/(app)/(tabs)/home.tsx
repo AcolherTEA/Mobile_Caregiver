@@ -92,12 +92,12 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!patientId) {
-        router.replace("/(app)/(tabs)/children");
+        router.replace("/(app)/children");
         return;
       }
       const missing = patientQuery.data?.missingFields ?? [];
       if (patientQuery.data && missing.length > 0) {
-        router.replace({ pathname: "/(app)/(tabs)/complete-profile", params: { patientId } });
+        router.replace({ pathname: "/(app)/complete-profile", params: { patientId } });
       }
     }, [patientId, patientQuery.data]),
   );
@@ -129,7 +129,7 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.homeTop}>
-          <Pressable style={styles.childSwitch} onPress={() => router.push("/(app)/(tabs)/children")}>
+          <Pressable style={styles.childSwitch} onPress={() => router.push("/(app)/children")}>
             <Logo size={30} />
             <Text style={styles.childName}>{name}</Text>
             <ChevronRight size={16} color="#ACA3BC" />
@@ -152,7 +152,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <Pressable style={styles.weekCard} onPress={() => router.push("/(app)/(tabs)/my-week")}>
+        <Pressable style={styles.weekCard} onPress={() => router.push("/(app)/my-week")}>
           <View style={styles.ring}>
             <Text style={styles.ringNum}>{presenceScore}</Text>
           </View>
@@ -168,7 +168,7 @@ export default function HomeScreen() {
         </Pressable>
 
         {weeklyPending ? (
-          <Pressable style={styles.weekQuestion} onPress={() => router.push("/(app)/(tabs)/weekly")}>
+          <Pressable style={styles.weekQuestion} onPress={() => router.push("/(app)/weekly")}>
             <View style={{ flex: 1 }}>
               <Eyebrow style={{ marginTop: 0, marginBottom: 3, color: "#8A70CF" }}>
                 Pergunta da semana
@@ -199,7 +199,7 @@ export default function HomeScreen() {
                 : "Medicação, consulta, terapia…"
             }
             badge={activeMeds.length || undefined}
-            onPress={() => router.push("/(app)/(tabs)/reminders")}
+            onPress={() => router.push("/(app)/reminders")}
             icon={<Pill size={21} color={colors.primary} />}
             chevron={<ChevronRight size={19} color="#8F83AB" />}
           />
@@ -214,7 +214,7 @@ export default function HomeScreen() {
             tone="incident"
             title="Intercorrência clínica"
             subtitle="Febre, queda, vômito… (ADHOC)"
-            onPress={() => router.push("/(app)/(tabs)/incident")}
+            onPress={() => router.push("/(app)/incident")}
             icon={<Thermometer size={21} color="#A56A00" />}
             chevron={<ChevronRight size={19} color="#B78019" />}
           />
@@ -222,7 +222,7 @@ export default function HomeScreen() {
             tone="red"
             title="Alerta de crise"
             subtitle="Avisar a rede agora"
-            onPress={() => router.push("/(app)/(tabs)/crisis")}
+            onPress={() => router.push("/(app)/crisis")}
             icon={<TriangleAlert size={21} color="#fff" />}
           />
         </View>
@@ -247,7 +247,7 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <Pressable style={styles.network} onPress={() => router.push("/(app)/(tabs)/contacts")}>
+        <Pressable style={styles.network} onPress={() => router.push("/(app)/contacts")}>
           <Users size={18} color="#9B8CBD" />
           <View style={{ flex: 1 }}>
             <Text style={styles.networkTitle}>Sua rede de cuidado</Text>

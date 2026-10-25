@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 
-import { listNotifications } from "../../../src/api/notificationsApi";
-import { Card, Loading, Muted } from "../../../src/components/ui";
-import { colors, space } from "../../../src/theme";
+import { listNotifications } from "../../src/api/notificationsApi";
+import { Card, Loading, Muted } from "../../src/components/ui";
+import { colors, space } from "../../src/theme";
 
 export default function NotificationsScreen() {
   const query = useQuery({

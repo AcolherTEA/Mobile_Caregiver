@@ -69,7 +69,7 @@ export default function DailyScreen() {
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <Text style={styles.h2}>Registro diário</Text>
         <Text style={styles.sub}>Escolha uma criança primeiro.</Text>
-        <Button label="Crianças" onPress={() => router.push("/(app)/(tabs)/children")} />
+        <Button label="Crianças" onPress={() => router.push("/(app)/children")} />
       </SafeAreaView>
     );
   }
@@ -127,7 +127,7 @@ export default function DailyScreen() {
                 style={[styles.tile, { backgroundColor: tone.bg }]}
                 onPress={() =>
                   router.push({
-                    pathname: "/(app)/(tabs)/diary-fill",
+                    pathname: "/(app)/diary-fill",
                     params: { outcomeCode: tile.outcomeCode },
                   })
                 }
@@ -151,7 +151,7 @@ export default function DailyScreen() {
             <Button
               label="Escolher o que acompanhar"
               secondary
-              onPress={() => router.push("/(app)/(tabs)/tracking")}
+              onPress={() => router.push("/(app)/tracking")}
             />
           </SoftPanel>
         ) : null}
@@ -162,14 +162,14 @@ export default function DailyScreen() {
             tone="red"
             title="Crise"
             subtitle="Avisar a rede agora ou registrar depois"
-            onPress={() => router.push("/(app)/(tabs)/crisis")}
+            onPress={() => router.push("/(app)/crisis")}
             icon={<TriangleAlert size={21} color="#fff" />}
           />
           <ActionCard
             tone="incident"
             title="Intercorrência clínica"
             subtitle="Febre, queda, vômito…"
-            onPress={() => router.push("/(app)/(tabs)/incident")}
+            onPress={() => router.push("/(app)/incident")}
             icon={<Thermometer size={21} color="#A56A00" />}
           />
         </View>

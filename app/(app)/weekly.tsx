@@ -3,10 +3,10 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { getDiaryBoard } from "../../../src/api/diary";
-import { Button, Loading, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { getDiaryBoard } from "../../src/api/diary";
+import { Button, Loading, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 /** Lista desfechos WEEKLY/MONTHLY pendentes do board (perguntas dinâmicas). */
 export default function WeeklyScreen() {
@@ -48,7 +48,7 @@ export default function WeeklyScreen() {
             style={styles.card}
             onPress={() =>
               router.push({
-                pathname: "/(app)/(tabs)/diary-fill",
+                pathname: "/(app)/diary-fill",
                 params: { outcomeCode: item.outcomeCode },
               })
             }

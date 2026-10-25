@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
+import { authErrorMessage } from "../../src/api/auth";
 import {
   createCareReminder,
   createCareReminderType,
@@ -13,18 +13,18 @@ import {
   listCareReminderTypes,
   updateCareReminder,
   type CareReminder,
-} from "../../../src/api/careReminders";
+} from "../../src/api/careReminders";
 import {
   createAdministration,
   createMedication,
   deleteMedication,
   listMedications,
   updateMedication,
-} from "../../../src/api/medications";
-import type { Medication } from "../../../src/api/types";
-import { Button, Card, Chip, ErrorText, Field, Loading, Muted, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+} from "../../src/api/medications";
+import type { Medication } from "../../src/api/types";
+import { Button, Card, Chip, ErrorText, Field, Loading, Muted, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 function normalizeTime(value: string) {
   const t = value.length === 5 ? `${value}:00` : value;
@@ -156,7 +156,7 @@ export default function RemindersScreen() {
     return (
       <SafeAreaView style={styles.safeEmpty} edges={["top", "left", "right"]}>
         <Muted>Selecione uma criança.</Muted>
-        <Button label="Crianças" onPress={() => router.push("/(app)/(tabs)/children")} />
+        <Button label="Crianças" onPress={() => router.push("/(app)/children")} />
       </SafeAreaView>
     );
   }

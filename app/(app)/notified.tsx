@@ -3,8 +3,8 @@ import { Check } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Button, SoftPanel } from "../../../src/components/ui";
-import { colors, space } from "../../../src/theme";
+import { Button, SoftPanel } from "../../src/components/ui";
+import { colors, space } from "../../src/theme";
 
 export default function NotifiedScreen() {
   const { count } = useLocalSearchParams<{ count?: string }>();

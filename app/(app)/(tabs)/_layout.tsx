@@ -31,8 +31,6 @@ function TabIcon({
   );
 }
 
-const HIDDEN = { href: null as null };
-
 export default function TabsLayout() {
   return (
     <Tabs
@@ -85,26 +83,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="diary-fill" options={HIDDEN} />
-      <Tabs.Screen name="adhoc" options={HIDDEN} />
-      <Tabs.Screen name="attach" options={HIDDEN} />
-      <Tabs.Screen name="children" options={HIDDEN} />
-      <Tabs.Screen name="complete-profile" options={HIDDEN} />
-      <Tabs.Screen name="contacts" options={HIDDEN} />
-      <Tabs.Screen name="continuity" options={HIDDEN} />
-      <Tabs.Screen name="crisis" options={HIDDEN} />
-      <Tabs.Screen name="day" options={HIDDEN} />
-      <Tabs.Screen name="ffq" options={HIDDEN} />
-      <Tabs.Screen name="guide" options={HIDDEN} />
-      <Tabs.Screen name="incident" options={HIDDEN} />
-      <Tabs.Screen name="my-week" options={HIDDEN} />
-      <Tabs.Screen name="notifications" options={HIDDEN} />
-      <Tabs.Screen name="notified" options={HIDDEN} />
-      <Tabs.Screen name="record" options={HIDDEN} />
-      <Tabs.Screen name="reminder-settings" options={HIDDEN} />
-      <Tabs.Screen name="reminders" options={HIDDEN} />
-      <Tabs.Screen name="tracking" options={HIDDEN} />
-      <Tabs.Screen name="weekly" options={HIDDEN} />
     </Tabs>
   );
 }

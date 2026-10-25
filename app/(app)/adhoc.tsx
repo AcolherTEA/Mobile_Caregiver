@@ -3,11 +3,11 @@ import { router } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { listAdhocOutcomes } from "../../../src/api/diary";
-import { Card, ErrorText, Loading, Muted, PageHeading } from "../../../src/components/ui";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+import { authErrorMessage } from "../../src/api/auth";
+import { listAdhocOutcomes } from "../../src/api/diary";
+import { Card, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 export default function AdhocScreen() {
   const patientId = usePatientStore((s) => s.selectedPatientId);
@@ -43,7 +43,7 @@ export default function AdhocScreen() {
             key={item.outcomeCode}
             onPress={() =>
               router.push({
-                pathname: "/(app)/(tabs)/diary-fill",
+                pathname: "/(app)/diary-fill",
                 params: { outcomeCode: item.outcomeCode, adhoc: "1" },
               })
             }

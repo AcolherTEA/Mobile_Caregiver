@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage } from "../../../src/api/auth";
-import { listMonitors } from "../../../src/api/diary";
-import { createPatient, listPatients } from "../../../src/api/patients";
+import { authErrorMessage } from "../../src/api/auth";
+import { listMonitors } from "../../src/api/diary";
+import { createPatient, listPatients } from "../../src/api/patients";
 import {
   Avatar,
   BottomSheet,
@@ -16,10 +16,10 @@ import {
   Field,
   Loading,
   PageHeading,
-} from "../../../src/components/ui";
-import { initials, needsCaregiverDemographics } from "../../../src/local/careData";
-import { usePatientStore } from "../../../src/stores/patientStore";
-import { colors, space } from "../../../src/theme";
+} from "../../src/components/ui";
+import { initials, needsCaregiverDemographics } from "../../src/local/careData";
+import { usePatientStore } from "../../src/stores/patientStore";
+import { colors, space } from "../../src/theme";
 
 export default function ChildrenScreen() {
   const queryClient = useQueryClient();
@@ -53,7 +53,7 @@ export default function ChildrenScreen() {
       setSelected(patient.id);
       setShowForm(false);
       setFullName("");
-      router.replace("/(app)/(tabs)/tracking");
+      router.replace("/(app)/tracking");
     },
     onError: (err) => setError(authErrorMessage(err)),
   });
@@ -62,18 +62,18 @@ export default function ChildrenScreen() {
     setSelected(patientId);
     const patient = (patientsQuery.data ?? []).find((p) => p.id === patientId);
     if (patient && needsCaregiverDemographics(patient)) {
-      router.push({ pathname: "/(app)/(tabs)/complete-profile", params: { patientId } });
+      router.push({ pathname: "/(app)/complete-profile", params: { patientId } });
       return;
     }
     try {
       const monitors = await listMonitors(patientId);
       const active = monitors.some((m) => m.active && m.cadence !== "ADHOC");
       if (!active) {
-        router.replace("/(app)/(tabs)/tracking");
+        router.replace("/(app)/tracking");
         return;
       }
     } catch {
-      router.replace("/(app)/(tabs)/tracking");
+      router.replace("/(app)/tracking");
       return;
     }
     router.replace("/(app)/(tabs)/home");
