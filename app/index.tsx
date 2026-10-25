@@ -1,4 +1,4 @@
-import { Redirect, router } from "expo-router";
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { Loading } from "../src/components/ui";
@@ -30,12 +30,5 @@ export default function Index() {
     router.replace("/(app)/(tabs)/home");
   }, [hydrated, patientReady, session, selectedPatientId]);
 
-  if (!hydrated || !patientReady) {
-    return <Loading />;
-  }
-
-  // Fallback estático caso o replace ainda não tenha ocorrido
-  if (!session) return <Redirect href="/(auth)/welcome" />;
-  if (!selectedPatientId) return <Redirect href="/(app)/(tabs)/children" />;
-  return <Redirect href="/(app)/(tabs)/home" />;
+  return <Loading />;
 }
