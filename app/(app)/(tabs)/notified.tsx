@@ -1,0 +1,47 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { Check } from "lucide-react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Button, SoftPanel } from "../../../src/components/ui";
+import { colors, space } from "../../../src/theme";
+
+export default function NotifiedScreen() {
+  const { count } = useLocalSearchParams<{ count?: string }>();
+  return (
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <View style={styles.top}>
+        <View style={styles.icon}>
+          <Check size={36} color={colors.teal} />
+        </View>
+        <Text style={styles.title}>Aviso encaminhado</Text>
+        <Text style={styles.sub}>
+          Abrimos o app do celular para {count || "1"} contato(s). Confirme o envio por lá.
+        </Text>
+      </View>
+      <SoftPanel>
+        <Text style={styles.note}>
+          Nada é enviado pelo servidor ainda — usamos WhatsApp, SMS ou e-mail do aparelho.
+        </Text>
+      </SoftPanel>
+      <Button label="Voltar ao início" onPress={() => router.replace("/(app)/(tabs)/home")} />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg, padding: space.lg, gap: 16 },
+  top: { alignItems: "center", marginVertical: 24 },
+  icon: {
+    width: 77,
+    height: 77,
+    borderRadius: 40,
+    backgroundColor: colors.tealSoft,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 19,
+  },
+  title: { fontSize: 23, fontWeight: "700", color: colors.text },
+  sub: { fontSize: 11, color: "#9587A6", textAlign: "center", marginTop: 9, lineHeight: 18 },
+  note: { fontSize: 11, color: colors.muted, lineHeight: 17 },
+});

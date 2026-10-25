@@ -1,0 +1,451 @@
+openapi: 3.1.0
+info:
+  title: Acolher TEA API (Mobile Caregiver)
+  version: v1
+  description: >
+    Contrato consumido pelo app Expo do cuidador. Espelha o Backend_Server.
+    O client TypeScript em src/api/* segue este contrato (pode regenerar com Orval depois).
+paths:
+  /api/v1/health:
+    get:
+      tags: [Saude]
+      operationId: health
+      responses:
+        "200":
+          description: OK
+  /api/v1/auth/register:
+    post:
+      tags: [Autenticacao]
+      operationId: register
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "201":
+          description: Conta criada
+  /api/v1/auth/login:
+    post:
+      tags: [Autenticacao]
+      operationId: login
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "200":
+          description: OK
+        "403":
+          description: CONSENT_REQUIRED
+  /api/v1/auth/consents:
+    post:
+      tags: [Autenticacao]
+      operationId: acceptConsentAndLogin
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "200":
+          description: OK
+  /api/v1/auth/refresh:
+    post:
+      tags: [Autenticacao]
+      operationId: refresh
+      responses:
+        "200":
+          description: OK
+  /api/v1/auth/logout:
+    post:
+      tags: [Autenticacao]
+      operationId: logout
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/legal-terms/required:
+    get:
+      tags: [TermosLegais]
+      operationId: requiredTerms
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: moment
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+  /api/v1/patients:
+    get:
+      tags: [Pacientes]
+      operationId: listPatients
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lista
+    post:
+      tags: [Pacientes]
+      operationId: createPatient
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Criado
+  /api/v1/patients/{patientId}:
+    get:
+      tags: [Pacientes]
+      operationId: getPatient
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+    put:
+      tags: [Pacientes]
+      operationId: updatePatient
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Atualizado
+  /api/v1/caregiver-invites/accept:
+    post:
+      tags: [Pacientes]
+      operationId: acceptCaregiverInvite
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Aceito
+  /api/v1/outcomes:
+    get:
+      tags: [Diario]
+      operationId: listOutcomes
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Catálogo
+  /api/v1/patients/{patientId}/outcome-monitors:
+    get:
+      tags: [Diario]
+      operationId: listMonitors
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+    put:
+      tags: [Diario]
+      operationId: saveMonitors
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+  /api/v1/patients/{patientId}/diary:
+    get:
+      tags: [Diario]
+      operationId: getDiary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Board
+    put:
+      tags: [Diario]
+      operationId: saveDiary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Board atualizado
+  /api/v1/patients/{patientId}/medications:
+    get:
+      tags: [Medicacoes]
+      operationId: listMedications
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [Medicacoes]
+      operationId: createMedication
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Criado
+  /api/v1/patients/{patientId}/medications/administrations:
+    get:
+      tags: [Medicacoes]
+      operationId: listAdministrations
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+    post:
+      tags: [Medicacoes]
+      operationId: createAdministration
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Criado
+  /api/v1/me/notification-preferences:
+    get:
+      tags: [Notificacoes]
+      operationId: getNotificationPreferences
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+    put:
+      tags: [Notificacoes]
+      operationId: updateNotificationPreferences
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/me/push-tokens:
+    post:
+      tags: [Notificacoes]
+      operationId: registerPushToken
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /api/v1/me/notifications:
+    get:
+      tags: [Notificacoes]
+      operationId: listNotifications
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Inbox
+  /api/v1/clinical-catalog:
+    get:
+      tags: [Pacientes]
+      operationId: listClinicalCatalog
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Catálogo clínico
+  /api/v1/patients/{patientId}/outcomes/{outcomeCode}/continuity:
+    get:
+      tags: [Diario]
+      operationId: getContinuity
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Continuity slots
+  /api/v1/patients/{patientId}/adhoc-outcomes:
+    get:
+      tags: [Diario]
+      operationId: listAdhoc
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Adhoc outcomes
+  /api/v1/patients/{patientId}/medications/{medicationId}:
+    put:
+      tags: [Medicacoes]
+      operationId: updateMedication
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: OK
+    delete:
+      tags: [Medicacoes]
+      operationId: deleteMedication
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "204":
+          description: Removido
+  /api/v1/auth/google/authorize-url:
+    get:
+      tags: [Autenticacao]
+      operationId: getGoogleAuthorizeUrl
+      parameters:
+        - $ref: "#/components/parameters/ClientId"
+      responses:
+        "200":
+          description: URL OAuth
+  /api/v1/auth/google/complete:
+    post:
+      tags: [Autenticacao]
+      operationId: completeGoogleLogin
+      responses:
+        "200":
+          description: Sessão
+  /api/v1/outcomes/{code}:
+    get:
+      tags: [Diario]
+      operationId: getOutcomeByCode
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Schema do desfecho
+  /api/v1/patients/{patientId}/week-summary:
+    get:
+      tags: [Diario]
+      operationId: getWeekSummary
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Resumo semanal
+  /api/v1/patients/{patientId}/care-contacts:
+    get:
+      tags: [Rede]
+      operationId: listCareContacts
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Contatos
+    post:
+      tags: [Rede]
+      operationId: createCareContact
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Criado
+  /api/v1/patients/{patientId}/crisis-alerts:
+    post:
+      tags: [Rede]
+      operationId: createCrisisAlert
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Alerta + notificações
+  /api/v1/care-reminder-types:
+    get:
+      tags: [Lembretes]
+      operationId: listCareReminderTypes
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Tipos (sistema + custom da conta)
+    post:
+      tags: [Lembretes]
+      operationId: createCareReminderType
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Tipo custom
+  /api/v1/patients/{patientId}/care-reminders:
+    get:
+      tags: [Lembretes]
+      operationId: listCareReminders
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Lembretes tipados
+    post:
+      tags: [Lembretes]
+      operationId: createCareReminder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Criado
+  /api/v1/patients/{patientId}/attachments:
+    get:
+      tags: [Anexos]
+      operationId: listAttachments
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "200":
+          description: Metadados
+    post:
+      tags: [Anexos]
+      operationId: uploadAttachment
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PatientId"
+      responses:
+        "201":
+          description: Upload S3 ou local
+components:
+  parameters:
+    ClientId:
+      name: X-Client-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        enum: [mobile-caregiver, web-physician]
+    PatientId:
+      name: patientId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
