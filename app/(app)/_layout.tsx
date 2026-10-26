@@ -21,6 +21,7 @@ export default function AppLayout() {
     >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="children" />
+      <Stack.Screen name="child-profile" />
       <Stack.Screen name="tracking" />
       <Stack.Screen name="reminders" />
       <Stack.Screen name="diary-fill" />

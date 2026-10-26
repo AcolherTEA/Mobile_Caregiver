@@ -493,7 +493,11 @@ export default function HistoryScreen() {
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg },
-  scroll: { padding: space.lg, paddingBottom: 32, paddingTop: 8 },
+  scroll: {
+    paddingHorizontal: space.lg,
+    paddingBottom: 32,
+    paddingTop: space.screenTop,
+  },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

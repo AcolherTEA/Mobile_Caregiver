@@ -26,7 +26,7 @@ import { useTheme } from "../../../src/theme/ThemeProvider";
 const links = [
   { href: "/(app)/my-week", label: "Minha semana", icon: CalendarHeart, hint: "Presença e encorajamento" },
   { href: "/(app)/contacts", label: "Rede de cuidado", icon: Users, hint: "Avisar família e equipe" },
-  { href: "/(app)/children", label: "Crianças", icon: Baby, hint: "Trocar ou adicionar" },
+  { href: "/(app)/children", label: "Crianças", icon: Baby, hint: "Trocar, editar ficha e laudo" },
   { href: "/(app)/tracking", label: "O que acompanhar", icon: ListChecks, hint: "Sono, crises, comida…" },
   { href: "/(app)/guide", label: "Guia e crise", icon: BookOpen, hint: "Passos e SAMU 192" },
   { href: "/(app)/reminder-settings", label: "Lembretes no celular", icon: Bell, hint: "Preferências locais" },

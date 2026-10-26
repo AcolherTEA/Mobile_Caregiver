@@ -21,6 +21,7 @@ import {
   CLINICAL_CATEGORY_LABEL,
   CLINICAL_CATEGORY_ORDER,
 } from "../../src/clinicalLabels";
+import { LaudoManager, uploadPendingLaudo } from "../../src/components/LaudoManager";
 import {
   Button,
   DateField,
@@ -39,6 +40,7 @@ import {
   isValidMunicipality,
   resolveStoredMunicipality,
 } from "../../src/data/brazilLocations";
+import type { LaudoFile } from "../../src/lib/laudo";
 import { dateBrToIso, isoToDateBr, maskPhoneBr, phoneBrToDigits } from "../../src/lib/masks";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
@@ -93,6 +95,7 @@ export default function CompleteProfileScreen() {
   const [allergies, setAllergies] = useState<AllergyBody[]>([]);
   const [allergySubstance, setAllergySubstance] = useState("");
   const [allergyType, setAllergyType] = useState<AllergyType>("FOOD");
+  const [pendingLaudo, setPendingLaudo] = useState<LaudoFile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const patientQuery = useQuery({
@@ -263,9 +266,27 @@ export default function CompleteProfileScreen() {
       });
     },
     onSuccess: async (patient) => {
+      setSelected(patient.id);
       await queryClient.invalidateQueries({ queryKey: ["patients"] });
       await queryClient.invalidateQueries({ queryKey: ["patient", patientId] });
-      setSelected(patient.id);
+
+      if (diagnosisConfirmed && pendingLaudo) {
+        try {
+          await uploadPendingLaudo(patient.id, pendingLaudo);
+          setPendingLaudo(null);
+          await queryClient.invalidateQueries({ queryKey: ["attachments", patient.id] });
+        } catch (err) {
+          setError(
+            `Cadastro salvo, mas o laudo não foi enviado: ${authErrorMessage(err)}. Anexe novamente na ficha.`,
+          );
+          router.replace({
+            pathname: "/(app)/child-profile",
+            params: { patientId: patient.id },
+          });
+          return;
+        }
+      }
+
       if (next === "tracking" || patient.profileStatus === "COMPLETE") {
         router.replace("/(app)/tracking");
         return;
@@ -363,7 +384,16 @@ export default function CompleteProfileScreen() {
 
       <View style={styles.panel}>
         <Text style={styles.panelTitle}>Perfil clínico</Text>
-        <Pressable style={styles.row} onPress={() => setDiagnosisConfirmed((v) => !v)}>
+        <Pressable
+          style={styles.row}
+          onPress={() =>
+            setDiagnosisConfirmed((v) => {
+              const next = !v;
+              if (!next) setPendingLaudo(null);
+              return next;
+            })
+          }
+        >
           <Text style={styles.rowText}>
             {diagnosisConfirmed ? "☑" : "☐"} Diagnóstico confirmado
           </Text>
@@ -384,6 +414,14 @@ export default function CompleteProfileScreen() {
           ]}
           onChange={setSupportLevel}
         />
+        {diagnosisConfirmed ? (
+          <LaudoManager
+            patientId={patientId}
+            pendingFile={pendingLaudo}
+            onPendingChange={setPendingLaudo}
+            compact
+          />
+        ) : null}
       </View>
 
       <SectionDivider styles={styles} />

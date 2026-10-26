@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import { ChevronRight, Plus } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -172,25 +172,47 @@ export default function ChildrenScreen() {
               ? `${Math.max(0, new Date().getFullYear() - Number(String(item.birthDate).slice(0, 4)))} anos`
               : "idade não informada";
           return (
-            <Pressable
-              onPress={() => setSelected(item.id)}
-              style={[styles.childCard, active && styles.childActive]}
-            >
-              <Avatar label={initials(item.fullName) || "?"} tone={index % 2 ? "teal" : "primary"} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.childName}>{item.fullName}</Text>
-                <Text style={styles.childMeta}>
-                  {ageHint}
-                  {needComplete ? " · completar cadastro" : ""}
-                </Text>
-                {needComplete ? (
-                  <Text style={styles.tag}>Cadastro pendente</Text>
-                ) : (
-                  <Text style={styles.tag}>Pronto para acompanhar</Text>
-                )}
-              </View>
-              {active ? <View style={styles.check} /> : null}
-            </Pressable>
+            <View style={[styles.childCard, active && styles.childActive]}>
+              <Pressable
+                onPress={() => setSelected(item.id)}
+                style={styles.childMain}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Avatar
+                  label={initials(item.fullName) || "?"}
+                  tone={index % 2 ? "teal" : "primary"}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.childName}>{item.fullName}</Text>
+                  <Text style={styles.childMeta}>
+                    {ageHint}
+                    {item.code ? ` · ${item.code}` : ""}
+                    {needComplete ? " · completar cadastro" : ""}
+                  </Text>
+                  {needComplete ? (
+                    <Text style={styles.tag}>Cadastro pendente</Text>
+                  ) : (
+                    <Text style={styles.tag}>Pronto para acompanhar</Text>
+                  )}
+                </View>
+                {active ? <View style={styles.check} /> : null}
+              </Pressable>
+              <Pressable
+                style={styles.manageBtn}
+                onPress={() => {
+                  setSelected(item.id);
+                  router.push({
+                    pathname: "/(app)/child-profile",
+                    params: { patientId: item.id },
+                  });
+                }}
+                accessibilityLabel={`Ver e editar ${item.fullName}`}
+              >
+                <Text style={styles.manageText}>Ficha</Text>
+                <ChevronRight size={16} color={colors.primary} />
+              </Pressable>
+            </View>
           );
         }}
         ListFooterComponent={
@@ -301,13 +323,16 @@ function makeStyles(c: ThemeColors) {
       borderWidth: 1,
       borderColor: c.line,
       borderRadius: 18,
+      backgroundColor: c.card,
+      overflow: "hidden",
+    },
+    childActive: { borderColor: c.primary, backgroundColor: c.primarySoft },
+    childMain: {
       flexDirection: "row",
       gap: 13,
       alignItems: "center",
       padding: 16,
-      backgroundColor: c.card,
     },
-    childActive: { borderColor: c.primary, backgroundColor: c.primarySoft },
     childName: { fontSize: 14, fontWeight: "700", color: c.textStrong },
     childMeta: { fontSize: 10, color: c.muted, marginTop: 2 },
     tag: {
@@ -317,7 +342,7 @@ function makeStyles(c: ThemeColors) {
       color: c.primary,
       paddingVertical: 3,
       paddingHorizontal: 6,
-      backgroundColor: c.primarySoft,
+      backgroundColor: c.card,
       borderRadius: 5,
       overflow: "hidden",
     },
@@ -327,6 +352,17 @@ function makeStyles(c: ThemeColors) {
       borderRadius: 9,
       backgroundColor: c.primary,
     },
+    manageBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 4,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.line,
+    },
+    manageText: { fontSize: 12, fontWeight: "700", color: c.primary },
     addCard: {
       borderWidth: 1,
       borderStyle: "dashed",

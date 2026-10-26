@@ -10,7 +10,7 @@ import {
   Thermometer,
   Users,
 } from "lucide-react-native";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -19,12 +19,67 @@ import { listAdministrations, listMedications } from "../../../src/api/medicatio
 import { getPatient } from "../../../src/api/patients";
 import { Logo } from "../../../src/components/Logo";
 import { ScoreRing } from "../../../src/components/ScoreRing";
-import { ActionCard, Avatar } from "../../../src/components/ui";
+import { Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
+
+type HomeTileTone = "default" | "primary" | "incident" | "red";
+
+function HomeTile({
+  title,
+  icon,
+  badge,
+  tone = "default",
+  onPress,
+  styles,
+  colors,
+}: {
+  title: string;
+  icon: ReactNode;
+  badge?: string | number;
+  tone?: HomeTileTone;
+  onPress: () => void;
+  styles: ReturnType<typeof makeStyles>;
+  colors: ThemeColors;
+}) {
+  const toneStyle =
+    tone === "primary"
+      ? { backgroundColor: colors.primarySoft, borderColor: colors.line }
+      : tone === "incident"
+        ? { backgroundColor: colors.amberSoft, borderColor: colors.line }
+        : tone === "red"
+          ? { backgroundColor: colors.redSoft, borderColor: colors.line }
+          : null;
+  const titleColor = colors.textStrong;
+  const badgeBg = colors.soft;
+  const badgeFg = tone === "red" ? colors.red : colors.primary;
+
+  return (
+    <Pressable
+      style={[styles.tile, toneStyle]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={badge ? `${title}, ${badge}` : title}
+    >
+      <View style={styles.tileTop}>
+        {icon}
+        {badge != null && badge !== 0 ? (
+          <View style={[styles.tileBadge, { backgroundColor: badgeBg }]}>
+            <Text style={[styles.tileBadgeText, { color: badgeFg }]}>{badge}</Text>
+          </View>
+        ) : (
+          <View style={{ width: 24 }} />
+        )}
+      </View>
+      <Text style={[styles.tileTitle, { color: titleColor }]} numberOfLines={3}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
 
 function mondayOf(date = new Date()) {
   const d = new Date(date);
@@ -164,48 +219,53 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        <View style={{ gap: 8 }}>
-          <ActionCard
+        <View style={styles.grid}>
+          <HomeTile
+            styles={styles}
+            title="Registro diário"
+            badge={pendingDiary > 0 ? `${pendingDiary}` : undefined}
+            icon={<Moon size={22} color={accent} />}
             tone="primary"
-            title={
-              pendingDiary > 0
-                ? `Registro diário · ${pendingDiary} pendente(s)`
-                : "Registro diário"
-            }
+            colors={colors}
             onPress={() => router.push("/(app)/(tabs)/daily")}
-            icon={<Moon size={20} color={accent} />}
           />
-          <ActionCard
+          <HomeTile
+            styles={styles}
             title="Lembretes"
             badge={activeMeds.length || undefined}
+            icon={<Pill size={22} color={accent} />}
+            colors={colors}
             onPress={() => router.push("/(app)/reminders")}
-            icon={<Pill size={20} color={accent} />}
-            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
           />
-          <ActionCard
+          <HomeTile
+            styles={styles}
             title="Histórico"
+            icon={<History size={22} color={colors.tealDark} />}
+            colors={colors}
             onPress={() => router.push("/(app)/(tabs)/history")}
-            icon={<History size={20} color={colors.tealDark} />}
-            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
           />
-          <ActionCard
-            tone="incident"
-            title="Intercorrência clínica"
-            onPress={() => router.push("/(app)/incident")}
-            icon={<Thermometer size={20} color={colors.amberDark} />}
-            chevron={<ChevronRight size={18} color={colors.amberDark} />}
-          />
-          <ActionCard
-            tone="red"
-            title="Alerta de crise"
-            onPress={() => router.push("/(app)/crisis")}
-            icon={<TriangleAlert size={20} color={colors.red} />}
-          />
-          <ActionCard
+          <HomeTile
+            styles={styles}
             title="Rede de cuidado"
+            icon={<Users size={22} color={accent} />}
+            colors={colors}
             onPress={() => router.push("/(app)/contacts")}
-            icon={<Users size={20} color={accent} />}
-            chevron={<ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />}
+          />
+          <HomeTile
+            styles={styles}
+            title="Intercorrência clínica"
+            icon={<Thermometer size={22} color={colors.amberDark} />}
+            tone="incident"
+            colors={colors}
+            onPress={() => router.push("/(app)/incident")}
+          />
+          <HomeTile
+            styles={styles}
+            title="Alerta de crise"
+            icon={<TriangleAlert size={22} color={colors.red} />}
+            tone="red"
+            colors={colors}
+            onPress={() => router.push("/(app)/crisis")}
           />
         </View>
 
@@ -277,6 +337,37 @@ function makeStyles(c: ThemeColors) {
     color: c.textStrong,
     letterSpacing: -0.3,
     lineHeight: 22,
+  },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  tile: {
+    width: "47.8%",
+    minHeight: 104,
+    borderRadius: 16,
+    padding: 12,
+    justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: c.line,
+    backgroundColor: c.card,
+  },
+  tileTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  tileBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tileBadgeText: { fontSize: 11, fontWeight: "700" },
+  tileTitle: {
+    fontWeight: "600",
+    fontSize: 14,
+    marginTop: 12,
+    lineHeight: 18,
   },
   medMini: {
     flexDirection: "row",

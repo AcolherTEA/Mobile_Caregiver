@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import {
   CalendarDays,
   Check,
-  ChevronRight,
   Clock3,
   FileText,
   Moon,
@@ -18,7 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard, listMonitors } from "../../../src/api/diary";
 import { DateBadge } from "../../../src/components/DateBadge";
-import { ActionCard, Button, SoftPanel } from "../../../src/components/ui";
+import { Button, SoftPanel } from "../../../src/components/ui";
 import { fillKind, fillStatusStyleFor, type FillKind } from "../../../src/outcomeVisuals";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../../src/theme";
@@ -177,40 +176,60 @@ export default function DailyScreen() {
         ) : null}
 
         <Text style={styles.section}>Medicações</Text>
-        <View style={{ gap: 8 }}>
-          <ActionCard
-            title="Medicações prescritas"
+        <View style={styles.grid}>
+          <Pressable
+            style={styles.tile}
             onPress={() => router.push("/(app)/medication-admin")}
-            icon={<Pill size={20} color={colors.primary} />}
-            chevron={<ChevronRight size={18} color={colors.muted} />}
-          />
-          <ActionCard
-            title="Medicação avulsa"
+            accessibilityRole="button"
+            accessibilityLabel="Medicações prescritas"
+          >
+            <View style={styles.tileTop}>
+              <Pill size={22} color={colors.primary} />
+            </View>
+            <Text style={styles.tileTitle}>Medicações prescritas</Text>
+          </Pressable>
+          <Pressable
+            style={styles.tile}
             onPress={() =>
               router.push({
                 pathname: "/(app)/diary-fill",
                 params: { outcomeCode: "MEDICATION_ADHOC", adhoc: "1" },
               })
             }
-            icon={<FileText size={20} color={colors.blue} />}
-            chevron={<ChevronRight size={18} color={colors.muted} />}
-          />
+            accessibilityRole="button"
+            accessibilityLabel="Medicação avulsa"
+          >
+            <View style={styles.tileTop}>
+              <FileText size={22} color={colors.blue} />
+            </View>
+            <Text style={styles.tileTitle}>Medicação avulsa</Text>
+          </Pressable>
         </View>
 
         <Text style={styles.section}>Quando algo sai do comum</Text>
-        <View style={{ gap: 8 }}>
-          <ActionCard
-            tone="red"
-            title="Registrar crise"
+        <View style={styles.grid}>
+          <Pressable
+            style={[styles.tile, styles.tileCrisis]}
             onPress={() => router.push("/(app)/crisis-register")}
-            icon={<TriangleAlert size={20} color="#fff" />}
-          />
-          <ActionCard
-            tone="incident"
-            title="Intercorrência clínica"
+            accessibilityRole="button"
+            accessibilityLabel="Registrar crise"
+          >
+            <View style={styles.tileTop}>
+              <TriangleAlert size={22} color={colors.red} />
+            </View>
+            <Text style={styles.tileTitle}>Registrar crise</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tile, styles.tileIncident]}
             onPress={() => router.push("/(app)/incident")}
-            icon={<Thermometer size={20} color={colors.amberDark} />}
-          />
+            accessibilityRole="button"
+            accessibilityLabel="Intercorrência clínica"
+          >
+            <View style={styles.tileTop}>
+              <Thermometer size={22} color={colors.amberDark} />
+            </View>
+            <Text style={styles.tileTitle}>Intercorrência clínica</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -292,6 +311,8 @@ function makeStyles(c: ThemeColors) {
     borderColor: c.line,
     backgroundColor: c.card,
   },
+  tileCrisis: { backgroundColor: c.redSoft },
+  tileIncident: { backgroundColor: c.amberSoft },
   tileTop: {
     flexDirection: "row",
     alignItems: "flex-start",
