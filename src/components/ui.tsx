@@ -35,7 +35,14 @@ import {
 } from "../data/brazilLocations";
 import { maskDateBr, maskPhoneBr } from "../lib/masks";
 import { useTheme } from "../theme/ThemeProvider";
-import { font, radius, space, type SoftToneMap, type ThemeColors } from "../theme";
+import {
+  cardShadowStyle,
+  font,
+  radius,
+  space,
+  type SoftToneMap,
+  type ThemeColors,
+} from "../theme";
 
 export type SelectOption<T extends string = string> = {
   value: T;
@@ -96,27 +103,27 @@ function makeStyles(c: ThemeColors) {
       padding: 16,
     },
     button: {
-      minHeight: 48,
-      borderRadius: radius.md,
-      paddingVertical: 12,
-      paddingHorizontal: 12,
+      minHeight: 52,
+      borderRadius: radius.lg,
+      paddingVertical: 14,
+      paddingHorizontal: 14,
       alignItems: "center",
       justifyContent: "center",
       flexDirection: "row",
       gap: 8,
     },
     buttonSecondary: {
-      backgroundColor: c.card,
+      backgroundColor: "transparent",
       borderWidth: 1,
-      borderColor: c.line,
+      borderColor: c.borderStrong,
     },
     buttonText: {
       color: c.onPrimary,
       fontWeight: "700",
-      fontSize: 14,
+      fontSize: 15,
     },
     buttonTextSecondary: {
-      color: c.primary,
+      color: c.textStrong,
       fontWeight: "600",
     },
     field: { gap: 8, marginTop: 16 },
@@ -166,7 +173,10 @@ function makeStyles(c: ThemeColors) {
       minHeight: 56,
       backgroundColor: c.card,
     },
-    incidentCard: { borderColor: c.amber, backgroundColor: c.amberSoft },
+    incidentCard: {
+      borderColor: c.warningBorder,
+      backgroundColor: c.warningSoft,
+    },
     actionIcon: {
       height: 36,
       width: 36,
@@ -385,35 +395,32 @@ export function Button({
   tone?: BtnTone;
   children?: React.ReactNode;
 }) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useUiStyles();
   const toneBg =
     tone === "teal"
       ? colors.teal
       : tone === "red"
-        ? colors.red
+        ? colors.dangerSolid
         : tone === "amber"
-          ? colors.amber
+          ? colors.warning
           : tone === "blue"
             ? colors.blue
             : colors.primary;
-  // Dark: secundário em azul claro para destacar do fundo; light permanece clean.
-  const secondaryStyle = isDark
-    ? {
-        backgroundColor: colors.primarySoft,
-        borderColor: colors.primary,
-        borderWidth: 1,
-      }
-    : styles.buttonSecondary;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        secondary ? secondaryStyle : { backgroundColor: toneBg },
-        tone === "amber" && !secondary ? { shadowColor: "#000" } : null,
-        (pressed || disabled) && { opacity: 0.7 },
+        secondary
+          ? styles.buttonSecondary
+          : {
+              backgroundColor:
+                tone === "primary" && pressed ? colors.primaryPressed : toneBg,
+            },
+        pressed && { opacity: 0.88 },
+        disabled && { opacity: 0.5 },
       ]}
     >
       {children ?? (
@@ -421,8 +428,7 @@ export function Button({
           style={[
             styles.buttonText,
             secondary && styles.buttonTextSecondary,
-            secondary && isDark && { color: colors.textStrong },
-            tone === "amber" && !secondary ? { color: "#553900" } : null,
+            tone === "red" && !secondary ? { color: colors.onDanger } : null,
           ]}
         >
           {label}
@@ -665,47 +671,46 @@ export function ActionCard({
   const { colors, isDark } = useTheme();
   const styles = useUiStyles();
   const brand = tone === "purple" || tone === "primary";
+  /** Crise sólida nos dois temas; primary sólido (CTA). */
   const filled = brand || tone === "red";
-  // Dark: lavagem + borda (menos bloco saturado); light: preenchimento sólido.
-  const brandFill = isDark
-    ? { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderWidth: 1 }
-    : { backgroundColor: colors.primary, borderWidth: 0 };
-  const redFill = isDark
-    ? { backgroundColor: colors.redSoft, borderColor: colors.red, borderWidth: 1 }
-    : { backgroundColor: colors.red, borderWidth: 0 };
-  // Dark: título branco (legível); light: onPrimary no preenchimento sólido.
-  const filledTitle = isDark ? colors.textStrong : colors.onPrimary;
-  const filledSub = isDark ? colors.muted : `${colors.onPrimary}cc`;
+  const brandFill = {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    borderWidth: 0,
+  };
+  const redFill = {
+    backgroundColor: colors.dangerSolid,
+    borderColor: colors.dangerSolid,
+    borderWidth: 0,
+  };
+  const filledTitle = tone === "red" ? colors.onDanger : colors.onPrimary;
+  const filledSub =
+    tone === "red" ? `${colors.onDanger}cc` : `${colors.onPrimary}cc`;
   return (
     <Pressable
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.actionCard,
-        isDark &&
-          !filled &&
+        !filled &&
           tone !== "incident" && {
             backgroundColor: colors.card,
-            borderColor: `${colors.primary}55`,
+            borderColor: colors.line,
           },
         brand && brandFill,
         tone === "red" && redFill,
         tone === "incident" && styles.incidentCard,
+        pressed && { opacity: 0.88 },
+        !isDark && !filled && cardShadowStyle(colors, false),
       ]}
     >
       {icon ? (
         <View
           style={[
             styles.actionIcon,
-            brand && {
-              backgroundColor: isDark ? colors.card : `${colors.onPrimary}ee`,
-            },
-            tone === "red" && {
-              backgroundColor: isDark ? colors.card : colors.redSoft,
-            },
+            brand && { backgroundColor: "rgba(255,255,255,0.18)" },
+            tone === "red" && { backgroundColor: "rgba(255,255,255,0.18)" },
             tone === "incident" && { backgroundColor: colors.card },
-            !filled &&
-              tone !== "incident" &&
-              isDark && { backgroundColor: colors.primarySoft },
+            !filled && tone !== "incident" && { backgroundColor: colors.primarySoft },
           ]}
         >
           {icon}
@@ -718,9 +723,7 @@ export function ActionCard({
             style={[
               styles.actionSub,
               filled && { color: filledSub },
-              tone === "incident" && {
-                color: isDark ? colors.muted : colors.amberDark,
-              },
+              tone === "incident" && { color: colors.warning },
             ]}
           >
             {subtitle}

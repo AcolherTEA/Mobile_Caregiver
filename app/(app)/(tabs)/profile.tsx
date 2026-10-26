@@ -16,26 +16,61 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { logout } from "../../../src/api/auth";
 import { Logo } from "../../../src/components/Logo";
 import { ThemeToggle } from "../../../src/components/ThemeToggle";
-import { Avatar, Button } from "../../../src/components/ui";
+import { Avatar } from "../../../src/components/ui";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { space, type ThemeColors } from "../../../src/theme";
+import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
 const links = [
-  { href: "/(app)/my-week", label: "Minha semana", icon: CalendarHeart, hint: "Presença e encorajamento" },
-  { href: "/(app)/contacts", label: "Rede de cuidado", icon: Users, hint: "Avisar família e equipe" },
-  { href: "/(app)/children", label: "Crianças", icon: Baby, hint: "Trocar, editar ficha e laudo" },
-  { href: "/(app)/tracking", label: "O que acompanhar", icon: ListChecks, hint: "Sono, crises, comida…" },
-  { href: "/(app)/guide", label: "Guia e crise", icon: BookOpen, hint: "Passos e SAMU 192" },
-  { href: "/(app)/reminder-settings", label: "Lembretes no celular", icon: Bell, hint: "Preferências locais" },
+  {
+    href: "/(app)/my-week",
+    label: "Minha semana",
+    icon: CalendarHeart,
+    hint: "Presença e encorajamento",
+    dangerHint: false,
+  },
+  {
+    href: "/(app)/contacts",
+    label: "Rede de cuidado",
+    icon: Users,
+    hint: "Avisar família e equipe",
+    dangerHint: false,
+  },
+  {
+    href: "/(app)/children",
+    label: "Crianças",
+    icon: Baby,
+    hint: "Trocar, editar ficha e laudo",
+    dangerHint: false,
+  },
+  {
+    href: "/(app)/tracking",
+    label: "O que acompanhar",
+    icon: ListChecks,
+    hint: "Sono, crises, comida…",
+    dangerHint: false,
+  },
+  {
+    href: "/(app)/guide",
+    label: "Guia e crise",
+    icon: BookOpen,
+    hint: "Passos e SAMU 192",
+    dangerHint: true,
+  },
+  {
+    href: "/(app)/reminder-settings",
+    label: "Lembretes no celular",
+    icon: Bell,
+    hint: "Preferências locais",
+    dangerHint: false,
+  },
 ] as const;
 
 export default function ProfileScreen() {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
-  const accent = isDark ? colors.primaryDark : colors.primary;
 
   const session = useAuthStore((s) => s.session);
   const clear = useAuthStore((s) => s.clearSession);
@@ -56,7 +91,9 @@ export default function ProfileScreen() {
           <Avatar label={initials(user?.fullName ?? "C")} size={72} tone="primary" />
           <Text style={styles.name}>{user?.fullName ?? "Cuidador"}</Text>
           <Text style={styles.email}>{user?.email}</Text>
-          <Text style={styles.tag}>Cuidador</Text>
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>Cuidador</Text>
+          </View>
         </View>
 
         <View style={styles.appearanceRow}>
@@ -66,15 +103,27 @@ export default function ProfileScreen() {
 
         <Text style={styles.sectionLabel}>Conta e cuidado</Text>
         {links.map((item) => (
-          <Pressable key={item.href} style={styles.row} onPress={() => router.push(item.href as never)}>
-            <View style={styles.iconWrap}>
-              <item.icon size={18} color={accent} />
+          <Pressable
+            key={item.href}
+            style={({ pressed }) => [styles.row, pressed && { opacity: 0.88 }]}
+            onPress={() => router.push(item.href as never)}
+          >
+            <View
+              style={[
+                styles.iconWrap,
+                item.dangerHint && { backgroundColor: colors.dangerSoft },
+              ]}
+            >
+              <item.icon
+                size={18}
+                color={item.dangerHint ? colors.danger : colors.primary}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{item.label}</Text>
               <Text style={styles.rowHint}>{item.hint}</Text>
             </View>
-            <ChevronRight size={18} color={isDark ? colors.primaryMuted : colors.muted} />
+            <ChevronRight size={18} color={colors.muted} />
           </Pressable>
         ))}
 
@@ -86,46 +135,58 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <Button secondary onPress={onLogout}>
-          <LogOut size={16} color={colors.red} />
+        <Pressable
+          style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.88 }]}
+          onPress={onLogout}
+          accessibilityRole="button"
+          accessibilityLabel="Sair"
+        >
+          <LogOut size={16} color={colors.danger} />
           <Text style={styles.logout}>Sair</Text>
-        </Button>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function makeStyles(c: ThemeColors, isDark: boolean) {
+  const elev = cardShadowStyle(c, isDark);
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: c.bg },
     scroll: { padding: space.lg, paddingBottom: 40 },
     card: {
       alignItems: "center",
       paddingVertical: 23,
-      borderRadius: 23,
-      backgroundColor: isDark ? c.primarySoft : c.softBrand,
+      borderRadius: radius.lg,
+      backgroundColor: c.surfaceTint,
+      borderWidth: 1,
+      borderColor: c.primaryBorder,
+      ...elev,
     },
     name: { fontSize: 18, fontWeight: "700", marginTop: 16, color: c.textStrong },
-    email: { color: c.muted, fontSize: 11, marginTop: 7 },
+    email: { color: c.text, fontSize: 13, marginTop: 7 },
     tag: {
       marginTop: 13,
-      fontSize: 9,
-      color: isDark ? c.textStrong : c.primary,
-      backgroundColor: isDark ? c.card : c.primarySoft,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 5,
-      overflow: "hidden",
+      backgroundColor: c.primarySoft,
+      borderWidth: 1,
+      borderColor: c.primaryBorder,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: radius.pill,
+    },
+    tagText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: c.primary,
     },
     sectionLabel: {
       fontSize: 13,
-      fontWeight: "700",
+      fontWeight: "600",
+      letterSpacing: 0.4,
       color: c.muted,
       lineHeight: 20,
       marginTop: 20,
       marginBottom: 10,
-      paddingVertical: 2,
-      overflow: "visible",
     },
     appearanceRow: {
       flexDirection: "row",
@@ -137,7 +198,8 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     },
     appearanceLabel: {
       fontSize: 13,
-      fontWeight: "700",
+      fontWeight: "600",
+      letterSpacing: 0.4,
       color: c.muted,
       lineHeight: 20,
     },
@@ -146,28 +208,28 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       alignItems: "center",
       gap: 12,
       borderWidth: 1,
-      borderColor: isDark ? c.primaryMuted + "55" : c.line,
+      borderColor: c.line,
       borderRadius: 15,
       padding: 14,
       marginBottom: 10,
       backgroundColor: c.card,
+      ...elev,
     },
     iconWrap: {
-      width: 35,
-      height: 35,
-      borderRadius: 10,
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
       backgroundColor: c.primarySoft,
       alignItems: "center",
       justifyContent: "center",
     },
     rowTitle: {
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: "700",
       color: c.textStrong,
       lineHeight: 18,
-      overflow: "visible",
     },
-    rowHint: { fontSize: 11, color: c.muted, marginTop: 2, lineHeight: 15 },
+    rowHint: { fontSize: 13, color: c.text, marginTop: 2, lineHeight: 17 },
     brand: {
       flexDirection: "row",
       alignItems: "center",
@@ -175,8 +237,19 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       gap: 8,
       marginVertical: 25,
     },
-    brandName: { fontSize: 13, color: c.muted },
-    brandSub: { fontSize: 9, color: c.muted, marginTop: 4 },
-    logout: { color: c.red, fontWeight: "600", fontSize: 13, marginLeft: 8 },
+    brandName: { fontSize: 12.5, color: c.muted },
+    brandSub: { fontSize: 12.5, color: c.muted, marginTop: 2 },
+    logoutBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: 52,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.dangerBorder,
+      backgroundColor: "transparent",
+    },
+    logout: { color: c.danger, fontWeight: "600", fontSize: 15 },
   });
 }

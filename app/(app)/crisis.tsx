@@ -65,7 +65,7 @@ export default function CrisisAlertScreen() {
           placeholder="Onde está, o que precisa…"
         />
         <Button tone="red" onPress={() => Linking.openURL("tel:192")}>
-          <Phone size={20} color="#fff" />
+          <Phone size={20} color={colors.onDanger} />
           <View style={{ marginLeft: 10 }}>
             <Text style={styles.btnTitle}>Ligar 192 (SAMU)</Text>
             <Text style={styles.btnSub}>Emergência médica</Text>
@@ -76,7 +76,7 @@ export default function CrisisAlertScreen() {
           onPress={() => alertMutation.mutate()}
           disabled={!patientId || alertMutation.isPending}
         >
-          <Users size={20} color="#fff" />
+          <Users size={20} color={colors.onDanger} />
           <View style={{ marginLeft: 10 }}>
             <Text style={styles.btnTitle}>
               {alertMutation.isPending ? "Enviando…" : "Avisar a rede"}
@@ -115,16 +115,32 @@ export default function CrisisAlertScreen() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-  root: { flex: 1, backgroundColor: c.bg },
-  header: { backgroundColor: c.red, paddingHorizontal: 22, paddingBottom: 27 },
-  back: { color: c.card, marginBottom: 12, fontWeight: "600" },
-  kicker: { color: "#FFD0D2", fontSize: 11, fontWeight: "700", letterSpacing: 1 },
-  title: { color: c.card, fontSize: 26, fontWeight: "700", marginTop: 6 },
-  sub: { color: "#FFD8DA", fontSize: 12, marginTop: 8, lineHeight: 18 },
-  body: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
-  btnTitle: { color: c.card, fontWeight: "700", fontSize: 15 },
-  btnSub: { color: "#FFE4E6", fontSize: 11, marginTop: 2 },
-  soft: { fontSize: 11, color: c.muted, lineHeight: 17 },
-});
+    root: { flex: 1, backgroundColor: c.bg },
+    header: {
+      backgroundColor: c.dangerSolid,
+      paddingHorizontal: 22,
+      paddingBottom: 27,
+    },
+    back: { color: c.onDanger, marginBottom: 12, fontWeight: "600" },
+    kicker: {
+      color: c.onDanger,
+      opacity: 0.85,
+      fontSize: 12,
+      fontWeight: "700",
+      letterSpacing: 1,
+    },
+    title: { color: c.onDanger, fontSize: 26, fontWeight: "700", marginTop: 6 },
+    sub: {
+      color: c.onDanger,
+      opacity: 0.9,
+      fontSize: 12.5,
+      marginTop: 8,
+      lineHeight: 18,
+    },
+    body: { flex: 1, paddingHorizontal: 20, paddingTop: 16 },
+    btnTitle: { color: c.onDanger, fontWeight: "700", fontSize: 15 },
+    btnSub: { color: c.onDanger, opacity: 0.85, fontSize: 12, marginTop: 2 },
+    soft: { fontSize: 12.5, color: c.muted, lineHeight: 17 },
+  });
 }
 

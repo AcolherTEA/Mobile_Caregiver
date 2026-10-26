@@ -23,10 +23,10 @@ import { Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { space, type ThemeColors } from "../../../src/theme";
+import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
-type HomeTileTone = "default" | "primary" | "incident" | "red";
+type TileTone = "default" | "incident" | "danger";
 
 function HomeTile({
   title,
@@ -40,41 +40,51 @@ function HomeTile({
   title: string;
   icon: ReactNode;
   badge?: string | number;
-  tone?: HomeTileTone;
+  tone?: TileTone;
   onPress: () => void;
   styles: ReturnType<typeof makeStyles>;
   colors: ThemeColors;
 }) {
   const toneStyle =
-    tone === "primary"
-      ? { backgroundColor: colors.primarySoft, borderColor: colors.line }
-      : tone === "incident"
-        ? { backgroundColor: colors.amberSoft, borderColor: colors.line }
-        : tone === "red"
-          ? { backgroundColor: colors.redSoft, borderColor: colors.line }
-          : null;
-  const titleColor = colors.textStrong;
-  const badgeBg = colors.soft;
-  const badgeFg = tone === "red" ? colors.red : colors.primary;
+    tone === "incident"
+      ? {
+          backgroundColor: colors.warningSoft,
+          borderColor: colors.warningBorder,
+        }
+      : tone === "danger"
+        ? {
+            backgroundColor: colors.dangerSoft,
+            borderColor: colors.dangerBorder,
+          }
+        : null;
 
   return (
     <Pressable
-      style={[styles.tile, toneStyle]}
+      style={({ pressed }) => [styles.tile, toneStyle, pressed && { opacity: 0.88 }]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={badge ? `${title}, ${badge}` : title}
     >
       <View style={styles.tileTop}>
-        {icon}
+        <View
+          style={[
+            styles.iconChip,
+            tone === "incident" && { backgroundColor: colors.warningSoft },
+            tone === "danger" && { backgroundColor: colors.dangerSolid },
+            tone === "default" && { backgroundColor: colors.primarySoft },
+          ]}
+        >
+          {icon}
+        </View>
         {badge != null && badge !== 0 ? (
-          <View style={[styles.tileBadge, { backgroundColor: badgeBg }]}>
-            <Text style={[styles.tileBadgeText, { color: badgeFg }]}>{badge}</Text>
+          <View style={[styles.tileBadge, { backgroundColor: colors.primarySoft }]}>
+            <Text style={[styles.tileBadgeText, { color: colors.primary }]}>{badge}</Text>
           </View>
         ) : (
           <View style={{ width: 24 }} />
         )}
       </View>
-      <Text style={[styles.tileTitle, { color: titleColor }]} numberOfLines={3}>
+      <Text style={styles.tileTitle} numberOfLines={3}>
         {title}
       </Text>
     </Pressable>
@@ -90,8 +100,8 @@ function mondayOf(date = new Date()) {
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const accent = isDark ? colors.primaryDark : colors.primary;
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const accent = colors.primary;
 
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const user = useAuthStore((s) => s.session?.user);
@@ -131,8 +141,6 @@ export default function HomeScreen() {
     );
   }, [adminsQuery.data, firstMed]);
 
-  // Só redireciona com a aba em foco — home permanece montada no Tabs e
-  // replace contínuo sem foco estoura a fila do Expo Router ("Maximum update depth").
   useFocusEffect(
     useCallback(() => {
       if (!patientId) {
@@ -157,6 +165,11 @@ export default function HomeScreen() {
       (i) => i.cadence !== "ADHOC" && isOpenFill(i.fillStatus),
     ).length ?? 0;
 
+  const weeklyPendingCount =
+    diaryQuery.data?.items?.filter(
+      (i) => i.cadence === "WEEKLY" && isOpenFill(i.fillStatus),
+    ).length ?? 0;
+
   const week = weekQuery.data;
   const presenceScore = week
     ? Math.min(
@@ -166,10 +179,6 @@ export default function HomeScreen() {
         ),
       )
     : 0;
-
-  const weeklyPending = (diaryQuery.data?.items ?? []).some(
-    (i) => i.cadence === "WEEKLY" && isOpenFill(i.fillStatus),
-  );
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -181,7 +190,7 @@ export default function HomeScreen() {
             <ChevronRight size={16} color={colors.muted} />
           </Pressable>
           <View style={styles.streak}>
-            <Flame size={14} color="#E5970A" />
+            <Flame size={14} color={colors.warning} />
             <Text style={styles.streakText}>{week?.diaryCompletions ?? 0}</Text>
           </View>
           <Pressable onPress={() => router.push("/(app)/(tabs)/profile")}>
@@ -198,7 +207,12 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        <Pressable style={styles.weekCard} onPress={() => router.push("/(app)/my-week")}>
+        <Pressable
+          style={styles.weekCard}
+          onPress={() => router.push("/(app)/my-week")}
+          accessibilityRole="button"
+          accessibilityLabel="Sua semana"
+        >
           <ScoreRing percent={presenceScore} size={64} strokeWidth={5} />
           <View style={{ flex: 1 }}>
             <Text style={styles.weekTitle}>Sua semana</Text>
@@ -210,51 +224,81 @@ export default function HomeScreen() {
           </View>
         </Pressable>
 
-        {weeklyPending ? (
-          <Pressable style={styles.weekQuestion} onPress={() => router.push("/(app)/weekly")}>
+        <Pressable
+          style={({ pressed }) => [styles.dailyCta, pressed && { opacity: 0.9 }]}
+          onPress={() => router.push("/(app)/(tabs)/daily")}
+          accessibilityRole="button"
+          accessibilityLabel={
+            pendingDiary > 0
+              ? `Registro diário, ${pendingDiary} pendentes`
+              : "Registro diário"
+          }
+        >
+          <View style={styles.dailyCtaIcon}>
+            <Moon size={20} color={colors.onPrimary} />
+          </View>
+          <Text style={styles.dailyCtaTitle}>
+            {pendingDiary > 0
+              ? `Registro diário · ${pendingDiary} pendente(s)`
+              : "Registro diário"}
+          </Text>
+          {pendingDiary > 0 ? (
+            <View style={styles.dailyCtaBadge}>
+              <Text style={styles.dailyCtaBadgeText}>{pendingDiary}</Text>
+            </View>
+          ) : (
+            <ChevronRight size={18} color={colors.onPrimary} />
+          )}
+        </Pressable>
+
+        {weeklyPendingCount > 0 ? (
+          <Pressable
+            style={styles.weekQuestion}
+            onPress={() => router.push("/(app)/weekly")}
+            accessibilityRole="button"
+          >
             <View style={{ flex: 1 }}>
               <Text style={styles.wqTitle}>Desfechos semanais pendentes</Text>
+            </View>
+            <View style={styles.warningChip}>
+              <Text style={styles.warningChipText}>{weeklyPendingCount}</Text>
             </View>
             <ChevronRight size={18} color={colors.muted} />
           </Pressable>
         ) : null}
 
+        <Text style={styles.sectionLabel}>Acompanhamento</Text>
         <View style={styles.grid}>
-          <HomeTile
-            styles={styles}
-            title="Registro diário"
-            badge={pendingDiary > 0 ? `${pendingDiary}` : undefined}
-            icon={<Moon size={22} color={accent} />}
-            tone="primary"
-            colors={colors}
-            onPress={() => router.push("/(app)/(tabs)/daily")}
-          />
           <HomeTile
             styles={styles}
             title="Lembretes"
             badge={activeMeds.length || undefined}
-            icon={<Pill size={22} color={accent} />}
+            icon={<Pill size={20} color={accent} />}
             colors={colors}
             onPress={() => router.push("/(app)/reminders")}
           />
           <HomeTile
             styles={styles}
             title="Histórico"
-            icon={<History size={22} color={colors.tealDark} />}
+            icon={<History size={20} color={accent} />}
             colors={colors}
             onPress={() => router.push("/(app)/(tabs)/history")}
           />
           <HomeTile
             styles={styles}
             title="Rede de cuidado"
-            icon={<Users size={22} color={accent} />}
+            icon={<Users size={20} color={accent} />}
             colors={colors}
             onPress={() => router.push("/(app)/contacts")}
           />
+        </View>
+
+        <Text style={styles.sectionLabel}>Segurança</Text>
+        <View style={styles.grid}>
           <HomeTile
             styles={styles}
             title="Intercorrência clínica"
-            icon={<Thermometer size={22} color={colors.amberDark} />}
+            icon={<Thermometer size={20} color={colors.warning} />}
             tone="incident"
             colors={colors}
             onPress={() => router.push("/(app)/incident")}
@@ -262,8 +306,8 @@ export default function HomeScreen() {
           <HomeTile
             styles={styles}
             title="Alerta de crise"
-            icon={<TriangleAlert size={22} color={colors.red} />}
-            tone="red"
+            icon={<TriangleAlert size={20} color={colors.onDanger} />}
+            tone="danger"
             colors={colors}
             onPress={() => router.push("/(app)/crisis")}
           />
@@ -280,7 +324,7 @@ export default function HomeScreen() {
                 {firstMed.dose ? ` · ${firstMed.dose}` : ""}
               </Text>
             </View>
-            <View style={[styles.medDone, medGivenToday && { backgroundColor: colors.teal }]}>
+            <View style={[styles.medDone, medGivenToday && { backgroundColor: colors.success }]}>
               <Text style={styles.medDoneText}>
                 {medGivenToday ? "Administrado ✓" : "Registrar"}
               </Text>
@@ -292,101 +336,201 @@ export default function HomeScreen() {
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, isDark: boolean) {
+  const elev = cardShadowStyle(c, isDark);
   return StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
-  scroll: { paddingHorizontal: space.lg, paddingBottom: 32, paddingTop: space.screenTop },
-  homeTop: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 18 },
-  childSwitch: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  childName: { fontSize: 15, fontWeight: "700", color: c.textStrong, flexShrink: 1 },
-  streak: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: c.amberSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  streakText: { fontSize: 12, fontWeight: "700", color: c.amberDark },
-  weekCard: {
-    flexDirection: "row",
-    gap: 14,
-    alignItems: "center",
-    backgroundColor: c.softBrand,
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 12,
-  },
-  weekTitle: { fontSize: 15, fontWeight: "700", color: c.textStrong, lineHeight: 20 },
-  weekSub: { fontSize: 12, color: c.muted, marginTop: 2, lineHeight: 16 },
-  weekQuestion: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: c.primarySoft,
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: c.line,
-  },
-  wqTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: c.textStrong,
-    letterSpacing: -0.3,
-    lineHeight: 22,
-  },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: {
-    width: "47.8%",
-    minHeight: 104,
-    borderRadius: 16,
-    padding: 12,
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: c.line,
-    backgroundColor: c.card,
-  },
-  tileTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-  },
-  tileBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tileBadgeText: { fontSize: 11, fontWeight: "700" },
-  tileTitle: {
-    fontWeight: "600",
-    fontSize: 14,
-    marginTop: 12,
-    lineHeight: 18,
-  },
-  medMini: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: c.blueSoft,
-    borderRadius: 17,
-    padding: 12,
-    marginTop: 13,
-  },
-  medName: { fontSize: 12, fontWeight: "700", color: c.textStrong },
-  medDone: {
-    borderRadius: 11,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
-    backgroundColor: c.blue,
-  },
-  medDoneText: { color: c.card, fontSize: 12, fontWeight: "700" },
-});
+    safe: { flex: 1, backgroundColor: c.bg },
+    scroll: {
+      paddingHorizontal: space.lg,
+      paddingBottom: 32,
+      paddingTop: space.screenTop,
+    },
+    homeTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      marginBottom: 18,
+    },
+    childSwitch: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
+    childName: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.textStrong,
+      flexShrink: 1,
+    },
+    streak: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      backgroundColor: c.warningSoft,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: c.warningBorder,
+    },
+    streakText: { fontSize: 12, fontWeight: "700", color: c.warning },
+    weekCard: {
+      flexDirection: "row",
+      gap: 14,
+      alignItems: "center",
+      backgroundColor: c.surfaceTint,
+      borderRadius: radius.md,
+      padding: 14,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: c.primaryBorder,
+      ...elev,
+    },
+    weekTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.textStrong,
+      lineHeight: 20,
+    },
+    weekSub: { fontSize: 12.5, color: c.text, marginTop: 2, lineHeight: 17 },
+    dailyCta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      backgroundColor: c.primary,
+      borderRadius: radius.md,
+      paddingVertical: 14,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      minHeight: 56,
+    },
+    dailyCtaIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.sm,
+      backgroundColor: isDark ? "rgba(5,38,43,0.2)" : "rgba(255,255,255,0.18)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dailyCtaTitle: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.onPrimary,
+      lineHeight: 20,
+    },
+    dailyCtaBadge: {
+      minWidth: 26,
+      height: 26,
+      borderRadius: 13,
+      paddingHorizontal: 8,
+      backgroundColor: isDark ? "rgba(5,38,43,0.25)" : "rgba(255,255,255,0.22)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dailyCtaBadgeText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.onPrimary,
+    },
+    weekQuestion: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: c.card,
+      borderRadius: radius.md,
+      padding: 14,
+      marginBottom: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      ...elev,
+    },
+    wqTitle: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: c.textStrong,
+      lineHeight: 20,
+    },
+    warningChip: {
+      minWidth: 24,
+      height: 24,
+      borderRadius: 12,
+      paddingHorizontal: 7,
+      backgroundColor: c.warningSoft,
+      borderWidth: 1,
+      borderColor: c.warningBorder,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    warningChipText: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.warning,
+    },
+    sectionLabel: {
+      marginTop: 8,
+      marginBottom: 10,
+      fontSize: 13,
+      fontWeight: "600",
+      letterSpacing: 0.4,
+      color: c.muted,
+      lineHeight: 18,
+    },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    tile: {
+      width: "47.5%",
+      minHeight: 104,
+      borderRadius: radius.md,
+      padding: 12,
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.card,
+      ...elev,
+    },
+    tileTop: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+    },
+    iconChip: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tileBadge: {
+      minWidth: 24,
+      height: 24,
+      borderRadius: 12,
+      paddingHorizontal: 6,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tileBadgeText: { fontSize: 11, fontWeight: "700" },
+    tileTitle: {
+      fontWeight: "600",
+      fontSize: 14,
+      marginTop: 12,
+      lineHeight: 18,
+      color: c.textStrong,
+    },
+    medMini: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 17,
+      padding: 12,
+      marginTop: 16,
+      backgroundColor: c.card,
+      ...elev,
+    },
+    medName: { fontSize: 12.5, fontWeight: "700", color: c.textStrong },
+    medDone: {
+      borderRadius: 11,
+      paddingVertical: 11,
+      paddingHorizontal: 13,
+      backgroundColor: c.primary,
+    },
+    medDoneText: { color: c.onPrimary, fontSize: 12, fontWeight: "700" },
+  });
 }
-

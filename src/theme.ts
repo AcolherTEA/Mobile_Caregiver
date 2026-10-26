@@ -1,24 +1,33 @@
 /**
- * Design tokens — branco + azul petróleo (light) / slate (dark).
+ * Design tokens — teal petróleo (light) / camadas slate (dark).
  * Use `useTheme()` / `useThemedStyles()` para cores reativas ao dark mode.
+ * Light e dark expõem exatamente as mesmas chaves.
  */
 
 export type ThemeColors = {
   bg: string;
   shellBg: string;
+  /** surface — cards e listas */
   card: string;
   soft: string;
   softBrand: string;
+  /** Alias semântico de softBrand (hero / tint) */
+  surfaceTint: string;
+  surfaceRaised: string;
+  softPurple: string;
   primary: string;
   primaryDark: string;
+  primaryPressed: string;
   primarySoft: string;
   primaryMuted: string;
+  primaryBorder: string;
   onPrimary: string;
   text: string;
   textStrong: string;
   muted: string;
   mutedSoft: string;
   line: string;
+  borderStrong: string;
   inputBg: string;
   inputBorder: string;
   overlay: string;
@@ -35,106 +44,136 @@ export type ThemeColors = {
   blue: string;
   blueSoft: string;
   danger: string;
+  dangerSolid: string;
+  dangerSoft: string;
+  dangerBorder: string;
+  onDanger: string;
   success: string;
+  successSoft: string;
   warning: string;
-  /** @deprecated use softBrand */
-  softPurple: string;
+  warningSoft: string;
+  warningBorder: string;
+  /** Sombra de card (só light; dark usa elevação por cor) */
+  cardShadow: string;
 };
 
 export type SoftToneMap = Record<string, { bg: string; fg: string }>;
 
-/** Azul petróleo — light (fundo branco). */
+/** Claro — fundo cinza-azulado, cards brancos. */
 export const lightColors: ThemeColors = {
-  bg: "#FFFFFF",
+  bg: "#F4F8FA",
   shellBg: "#EEF2F4",
   card: "#FFFFFF",
-  soft: "#F4F8F9",
-  softBrand: "#E8F3F5",
-  softPurple: "#E8F3F5",
-  primary: "#0B5C6B",
-  primaryDark: "#084854",
-  primarySoft: "#E6F3F5",
+  soft: "#F4F8FA",
+  softBrand: "#E3F3F5",
+  surfaceTint: "#E3F3F5",
+  surfaceRaised: "#FFFFFF",
+  softPurple: "#E3F3F5",
+  primary: "#05606E",
+  primaryDark: "#044853",
+  primaryPressed: "#044853",
+  primarySoft: "#E3F3F5",
   primaryMuted: "#6B939C",
+  primaryBorder: "#B9DDE2",
   onPrimary: "#FFFFFF",
-  text: "#15252B",
-  textStrong: "#0F1E24",
-  muted: "#5F737A",
-  mutedSoft: "#7A8E95",
-  line: "#D5E3E7",
-  inputBg: "#F7FBFC",
-  inputBorder: "#A8C5CC",
-  overlay: "#0F1E2488",
+  text: "#4F6270",
+  textStrong: "#0F1F2B",
+  muted: "#6B7C89",
+  mutedSoft: "#6B7C89",
+  line: "#E1E8ED",
+  borderStrong: "#CBD6DE",
+  inputBg: "#FFFFFF",
+  inputBorder: "#CBD6DE",
+  overlay: "#0F1F2B88",
   tabBar: "#FFFFFFF2",
-  tabBarBorder: "#E2EBEE",
-  teal: "#0DB39F",
-  tealSoft: "#E8F8F4",
-  tealDark: "#008D7F",
-  red: "#BD3437",
-  redSoft: "#FFF0F1",
-  amber: "#FFB317",
-  amberSoft: "#FFF6E5",
-  amberDark: "#A36A00",
+  tabBarBorder: "#E1E8ED",
+  teal: "#1F8A5B",
+  tealSoft: "#E6F6EE",
+  tealDark: "#1F8A5B",
+  red: "#C81E45",
+  redSoft: "#FDECEF",
+  amber: "#B7791F",
+  amberSoft: "#FFF6E0",
+  amberDark: "#B7791F",
   blue: "#2B6CB0",
   blueSoft: "#EBF3FB",
-  danger: "#BD3437",
-  success: "#0DB39F",
-  warning: "#FFB317",
+  danger: "#C81E45",
+  dangerSolid: "#C81E45",
+  dangerSoft: "#FDECEF",
+  dangerBorder: "#F4B6C2",
+  onDanger: "#FFFFFF",
+  success: "#1F8A5B",
+  successSoft: "#E6F6EE",
+  warning: "#B7791F",
+  warningSoft: "#FFF6E0",
+  warningBorder: "#F2D58A",
+  cardShadow: "rgba(15,31,43,0.06)",
 };
 
 /**
- * Dark — fundo slate + azul petróleo claro nos controles.
- * No light o soft some no branco; no dark primarySoft/primary
- * precisam ser mais claros para destacar botões e ícones.
+ * Escuro — fundos em camadas (bg < surface < raised) + teal vivo nos CTAs.
  */
 export const darkColors: ThemeColors = {
-  bg: "#171E2A",
-  shellBg: "#121820",
-  card: "#243044",
-  soft: "#1C2533",
-  softBrand: "#243840",
-  softPurple: "#243840",
-  primary: "#6FC5D2",
-  primaryDark: "#A0DCE5",
-  primarySoft: "#3A5F6A",
-  primaryMuted: "#9BC4CC",
-  onPrimary: "#0F1A20",
-  text: "#E8EEF4",
-  textStrong: "#F2F6FA",
-  muted: "#A0AEBC",
-  mutedSoft: "#7A8A9A",
-  line: "#354556",
-  inputBg: "#1C2533",
-  inputBorder: "#4A6270",
-  overlay: "#0C1218AA",
-  tabBar: "#1A2230F2",
-  tabBarBorder: "#2A3548",
-  teal: "#5BC4B4",
-  tealSoft: "#2A4A45",
-  tealDark: "#9FE0D4",
-  red: "#E07A7C",
-  redSoft: "#3A282A",
-  amber: "#E0B45A",
-  amberSoft: "#332B1E",
-  amberDark: "#E8C878",
+  bg: "#0B1220",
+  shellBg: "#080E18",
+  card: "#121C2F",
+  soft: "#121C2F",
+  softBrand: "#12323A",
+  surfaceTint: "#12323A",
+  surfaceRaised: "#18253B",
+  softPurple: "#12323A",
+  primary: "#2DD4D4",
+  primaryDark: "#5EEAD4",
+  primaryPressed: "#22B8B8",
+  primarySoft: "rgba(45,212,212,0.12)",
+  primaryMuted: "#A9B8C9",
+  primaryBorder: "rgba(45,212,212,0.35)",
+  onPrimary: "#05262B",
+  text: "#A9B8C9",
+  textStrong: "#EAF1F7",
+  muted: "#7F90A5",
+  mutedSoft: "#7F90A5",
+  line: "rgba(255,255,255,0.07)",
+  borderStrong: "rgba(255,255,255,0.14)",
+  inputBg: "#121C2F",
+  inputBorder: "rgba(255,255,255,0.14)",
+  overlay: "#0B1220AA",
+  tabBar: "#18253BF2",
+  tabBarBorder: "rgba(255,255,255,0.07)",
+  teal: "#4ADE9A",
+  tealSoft: "rgba(74,222,154,0.12)",
+  tealDark: "#4ADE9A",
+  red: "#FF6B81",
+  redSoft: "rgba(255,107,129,0.12)",
+  amber: "#F5B84A",
+  amberSoft: "rgba(245,184,74,0.12)",
+  amberDark: "#F5B84A",
   blue: "#7BA8E0",
-  blueSoft: "#2A3A4E",
-  danger: "#E07A7C",
-  success: "#5BC4B4",
-  warning: "#E0B45A",
+  blueSoft: "rgba(123,168,224,0.12)",
+  danger: "#FF6B81",
+  dangerSolid: "#D6334F",
+  dangerSoft: "rgba(255,107,129,0.12)",
+  dangerBorder: "rgba(255,107,129,0.40)",
+  onDanger: "#FFFFFF",
+  success: "#4ADE9A",
+  successSoft: "rgba(74,222,154,0.12)",
+  warning: "#F5B84A",
+  warningSoft: "rgba(245,184,74,0.12)",
+  warningBorder: "rgba(245,184,74,0.40)",
+  cardShadow: "transparent",
 };
 
 export function buildSoftTone(c: ThemeColors, scheme: "light" | "dark"): SoftToneMap {
   const dark = scheme === "dark";
   return {
-    // Dark: texto claro no soft; cor fica nos ícones/bordas
-    primary: { bg: c.primarySoft, fg: dark ? c.textStrong : c.primary },
-    purple: { bg: c.primarySoft, fg: dark ? c.textStrong : c.primary },
-    teal: { bg: c.tealSoft, fg: dark ? c.textStrong : c.tealDark },
-    red: { bg: c.redSoft, fg: dark ? c.textStrong : c.red },
-    amber: { bg: c.amberSoft, fg: dark ? c.textStrong : c.amberDark },
-    blue: { bg: c.blueSoft, fg: dark ? c.textStrong : c.blue },
-    green: { bg: dark ? "#1E2E28" : "#EAF8EE", fg: dark ? c.textStrong : "#1F7A45" },
-    indigo: { bg: dark ? "#242838" : "#EEF0FF", fg: dark ? c.textStrong : "#3F4FC9" },
+    primary: { bg: c.primarySoft, fg: dark ? c.primary : c.primary },
+    purple: { bg: c.primarySoft, fg: dark ? c.primary : c.primary },
+    teal: { bg: c.tealSoft, fg: dark ? c.tealDark : c.tealDark },
+    red: { bg: c.dangerSoft, fg: dark ? c.danger : c.danger },
+    amber: { bg: c.warningSoft, fg: dark ? c.warning : c.warning },
+    blue: { bg: c.blueSoft, fg: dark ? c.blue : c.blue },
+    green: { bg: c.successSoft, fg: dark ? c.success : c.success },
+    indigo: { bg: c.blueSoft, fg: dark ? c.blue : c.blue },
   };
 }
 
@@ -145,29 +184,43 @@ export const softTone: SoftToneMap = buildSoftTone(lightColors, "light");
 export const space = {
   xs: 4,
   sm: 8,
-  md: 16,
+  md: 12,
+  /** Gutter de tela (estável em relação ao layout atual). */
   lg: 24,
   xl: 32,
+  xxl: 40,
   screenTop: 16,
 } as const;
 
 export const radius = {
-  sm: 12,
+  sm: 10,
   md: 16,
-  lg: 16,
+  lg: 20,
   xl: 20,
   pill: 999,
 } as const;
 
 export const font = {
   family: "Segoe UI",
-  title: 24,
+  title: 22,
   h2: 18,
   h3: 14,
-  body: 14,
-  small: 12,
-  tiny: 10,
+  body: 15,
+  small: 13,
+  caption: 12.5,
+  tiny: 12,
 } as const;
+
+export const cardShadowStyle = (c: ThemeColors, isDark: boolean) =>
+  isDark
+    ? {}
+    : {
+        shadowColor: c.cardShadow,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 1,
+        shadowRadius: 8,
+        elevation: 2,
+      };
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedScheme = "light" | "dark";

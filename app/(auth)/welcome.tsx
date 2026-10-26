@@ -1,20 +1,22 @@
 import { useMemo } from "react";
 import { router } from "expo-router";
+import { Lock } from "lucide-react-native";
 import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Logo } from "../../src/components/Logo";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { Button } from "../../src/components/ui";
-import { space, type ThemeColors } from "../../src/theme";
+import { radius, space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function WelcomeScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
   return (
     <SafeAreaView style={styles.safe}>
+      <View style={styles.glow} pointerEvents="none" />
       <View style={styles.topBar}>
         <View style={{ flex: 1 }} />
         <ThemeToggle compact />
@@ -28,52 +30,85 @@ export default function WelcomeScreen() {
       <View style={styles.footer}>
         <Button label="Começar" onPress={() => router.push("/(auth)/signup")} />
         <Button label="Já tenho conta" secondary onPress={() => router.push("/(auth)/login")} />
-        <Text style={styles.caption}>SEUS REGISTROS FICAM GUARDADOS NESTE APARELHO</Text>
+        <View style={styles.captionRow}>
+          <Lock size={12} color={colors.muted} strokeWidth={2.2} />
+          <Text style={styles.caption}>Seus registros ficam guardados neste aparelho</Text>
+        </View>
       </View>
     </SafeAreaView>
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, isDark: boolean) {
   return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: c.bg, padding: space.lg, justifyContent: "space-between" },
+    safe: {
+      flex: 1,
+      backgroundColor: c.bg,
+      paddingHorizontal: space.lg,
+      paddingBottom: space.xl,
+      justifyContent: "space-between",
+    },
+    glow: {
+      position: "absolute",
+      top: isDark ? 80 : 40,
+      alignSelf: "center",
+      width: 280,
+      height: 280,
+      borderRadius: 140,
+      backgroundColor: isDark ? "rgba(45,212,212,0.14)" : c.surfaceTint,
+      opacity: isDark ? 1 : 0.55,
+    },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "flex-end",
       minHeight: 40,
+      zIndex: 1,
     },
-    center: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 15 },
+    center: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 15,
+      paddingBottom: 40,
+      zIndex: 1,
+    },
     title: {
-      fontSize: 29,
+      fontSize: 28,
       fontWeight: "700",
       letterSpacing: -0.8,
-      color: c.text,
+      color: c.textStrong,
       textAlign: "center",
-      marginTop: 27,
+      marginTop: 24,
     },
     sub: {
-      color: c.muted,
-      fontSize: 13,
-      marginTop: 14,
-      lineHeight: 20,
+      color: c.text,
+      fontSize: 16,
+      marginTop: 12,
+      lineHeight: 22,
       textAlign: "center",
       fontWeight: "500",
     },
     rule: {
-      width: 56,
-      height: StyleSheet.hairlineWidth * 2,
+      width: 32,
+      height: 3,
       backgroundColor: c.primary,
-      marginTop: 22,
-      borderRadius: 2,
+      marginTop: 20,
+      borderRadius: radius.pill,
     },
-    footer: { gap: 12, paddingBottom: 8 },
+    footer: { gap: 12, paddingBottom: 8, zIndex: 1 },
+    captionRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      marginTop: 8,
+    },
     caption: {
-      fontSize: 7,
-      color: c.mutedSoft,
+      fontSize: 12.5,
+      color: c.muted,
       textAlign: "center",
-      letterSpacing: 1,
-      marginTop: 4,
+      lineHeight: 17,
     },
   });
 }

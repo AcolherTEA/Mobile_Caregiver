@@ -5,28 +5,52 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
-function TabIcon({ Icon, color }: { Icon: typeof Home; color: string }) {
+function TabIcon({
+  Icon,
+  color,
+  focused,
+  activeColor,
+}: {
+  Icon: typeof Home;
+  color: string;
+  focused: boolean;
+  activeColor: string;
+}) {
   return (
     <View style={{ alignItems: "center", justifyContent: "center", marginTop: 2 }}>
+      {focused ? (
+        <View
+          style={{
+            width: 20,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: activeColor,
+            marginBottom: 4,
+          }}
+        />
+      ) : (
+        <View style={{ height: 7 }} />
+      )}
       <Icon size={22} color={color} strokeWidth={2.1} />
     </View>
   );
 }
 
 export default function TabsLayout() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   /** Espaço mínimo para o rótulo; no web o inset costuma ser 0. */
   const bottomPad = Math.max(insets.bottom, Platform.OS === "web" ? 12 : 8);
   /** Altura do conteúdo (ícone + label) + padding inferior. Sem altura fixa apertada. */
-  const contentH = 52;
+  const contentH = 56;
   const tabBarHeight = contentH + bottomPad;
+  const active = colors.primary;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: isDark ? colors.primaryDark : colors.primary,
+        tabBarActiveTintColor: active,
         tabBarInactiveTintColor: colors.muted,
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,
@@ -46,8 +70,8 @@ export default function TabsLayout() {
           justifyContent: "center",
         },
         tabBarStyle: {
-          backgroundColor: colors.tabBar,
-          borderTopColor: colors.tabBarBorder,
+          backgroundColor: colors.surfaceRaised,
+          borderTopColor: colors.line,
           borderTopWidth: 1,
           height: tabBarHeight,
           paddingTop: 0,
@@ -60,28 +84,46 @@ export default function TabsLayout() {
         name="home"
         options={{
           title: "Início",
-          tabBarIcon: ({ color }) => <TabIcon Icon={Home} color={String(color)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon Icon={Home} color={String(color)} focused={focused} activeColor={active} />
+          ),
         }}
       />
       <Tabs.Screen
         name="daily"
         options={{
           title: "Registro",
-          tabBarIcon: ({ color }) => <TabIcon Icon={ClipboardList} color={String(color)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
+              Icon={ClipboardList}
+              color={String(color)}
+              focused={focused}
+              activeColor={active}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="history"
         options={{
           title: "Histórico",
-          tabBarIcon: ({ color }) => <TabIcon Icon={CalendarDays} color={String(color)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon
+              Icon={CalendarDays}
+              color={String(color)}
+              focused={focused}
+              activeColor={active}
+            />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: "Perfil",
-          tabBarIcon: ({ color }) => <TabIcon Icon={User} color={String(color)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon Icon={User} color={String(color)} focused={focused} activeColor={active} />
+          ),
         }}
       />
     </Tabs>

@@ -20,7 +20,7 @@ import { DateBadge } from "../../../src/components/DateBadge";
 import { Button, SoftPanel } from "../../../src/components/ui";
 import { fillKind, fillStatusStyleFor, type FillKind } from "../../../src/outcomeVisuals";
 import { usePatientStore } from "../../../src/stores/patientStore";
-import { space, type ThemeColors } from "../../../src/theme";
+import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
 function iconFor(code: string, name: string) {
@@ -35,25 +35,25 @@ function iconFor(code: string, name: string) {
 
 function StatusBadge({ kind }: { kind: FillKind }) {
   const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const styles = useMemo(() => makeStyles(colors, false), [colors]);
   const config = fillStatusStyleFor(colors)[kind];
   const Icon =
     kind === "complete" ? Check : kind === "partial" ? TriangleAlert : Clock3;
 
   return (
     <View
-      style={[styles.badge, { borderColor: config.border }]}
+      style={[styles.badge, { borderColor: config.border, backgroundColor: config.bg }]}
       accessibilityLabel={config.label}
       accessibilityRole="image"
     >
-      <Icon size={13} color={config.border} strokeWidth={2.6} />
+      <Icon size={13} color={config.fg} strokeWidth={2.6} />
     </View>
   );
 }
 
 export default function DailyScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const fillStyles = useMemo(() => fillStatusStyleFor(colors), [colors]);
 
   const patientId = usePatientStore((s) => s.selectedPatientId);
@@ -106,7 +106,7 @@ export default function DailyScreen() {
     return (
       <Pressable
         key={tile.outcomeCode}
-        style={styles.tile}
+        style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
         onPress={() =>
           router.push({
             pathname: "/(app)/diary-fill",
@@ -116,7 +116,9 @@ export default function DailyScreen() {
         accessibilityHint={fillStyles[kind].label}
       >
         <View style={styles.tileTop}>
-          <Icon size={22} color={colors.primary} />
+          <View style={styles.iconChip}>
+            <Icon size={20} color={colors.primary} />
+          </View>
           <StatusBadge kind={kind} />
         </View>
         <Text style={styles.tileTitle}>{tile.outcomeName}</Text>
@@ -144,13 +146,7 @@ export default function DailyScreen() {
         ) : null}
 
         {dailyTiles.length && weeklyTiles.length ? (
-          <View style={styles.cadenceDivider} accessibilityElementsHidden>
-            <View style={styles.cadenceDividerLine} />
-            <View style={styles.cadenceDividerJewel}>
-              <View style={styles.cadenceDividerDot} />
-            </View>
-            <View style={styles.cadenceDividerLine} />
-          </View>
+          <View style={styles.cadenceGap} />
         ) : null}
 
         {weeklyTiles.length ? (
@@ -178,18 +174,20 @@ export default function DailyScreen() {
         <Text style={styles.section}>Medicações</Text>
         <View style={styles.grid}>
           <Pressable
-            style={styles.tile}
+            style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
             onPress={() => router.push("/(app)/medication-admin")}
             accessibilityRole="button"
             accessibilityLabel="Medicações prescritas"
           >
             <View style={styles.tileTop}>
-              <Pill size={22} color={colors.primary} />
+              <View style={styles.iconChip}>
+                <Pill size={20} color={colors.primary} />
+              </View>
             </View>
             <Text style={styles.tileTitle}>Medicações prescritas</Text>
           </Pressable>
           <Pressable
-            style={styles.tile}
+            style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
             onPress={() =>
               router.push({
                 pathname: "/(app)/diary-fill",
@@ -200,7 +198,9 @@ export default function DailyScreen() {
             accessibilityLabel="Medicação avulsa"
           >
             <View style={styles.tileTop}>
-              <FileText size={22} color={colors.blue} />
+              <View style={styles.iconChip}>
+                <FileText size={20} color={colors.blue} />
+              </View>
             </View>
             <Text style={styles.tileTitle}>Medicação avulsa</Text>
           </Pressable>
@@ -209,26 +209,30 @@ export default function DailyScreen() {
         <Text style={styles.section}>Quando algo sai do comum</Text>
         <View style={styles.grid}>
           <Pressable
-            style={[styles.tile, styles.tileCrisis]}
-            onPress={() => router.push("/(app)/crisis-register")}
-            accessibilityRole="button"
-            accessibilityLabel="Registrar crise"
-          >
-            <View style={styles.tileTop}>
-              <TriangleAlert size={22} color={colors.red} />
-            </View>
-            <Text style={styles.tileTitle}>Registrar crise</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.tile, styles.tileIncident]}
+            style={({ pressed }) => [styles.tile, styles.tileIncident, pressed && { opacity: 0.88 }]}
             onPress={() => router.push("/(app)/incident")}
             accessibilityRole="button"
             accessibilityLabel="Intercorrência clínica"
           >
             <View style={styles.tileTop}>
-              <Thermometer size={22} color={colors.amberDark} />
+              <View style={[styles.iconChip, { backgroundColor: colors.card }]}>
+                <Thermometer size={20} color={colors.warning} />
+              </View>
             </View>
             <Text style={styles.tileTitle}>Intercorrência clínica</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [styles.tile, styles.tileCrisis, pressed && { opacity: 0.9 }]}
+            onPress={() => router.push("/(app)/crisis-register")}
+            accessibilityRole="button"
+            accessibilityLabel="Registrar crise"
+          >
+            <View style={styles.tileTop}>
+              <View style={styles.crisisIconChip}>
+                <TriangleAlert size={20} color={colors.onDanger} />
+              </View>
+            </View>
+            <Text style={styles.crisisTitle}>Registrar crise</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -236,104 +240,95 @@ export default function DailyScreen() {
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, isDark: boolean) {
+  const elev = cardShadowStyle(c, isDark);
+  const sectionBase = {
+    marginBottom: 10,
+    fontSize: 13,
+    fontWeight: "600" as const,
+    letterSpacing: 0.4,
+    color: c.muted,
+    lineHeight: 18,
+  };
   return StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
-  scroll: {
-    paddingHorizontal: space.lg,
-    paddingBottom: 32,
-    paddingTop: space.screenTop,
-  },
-  intro: { marginBottom: 16 },
-  introRow: { flexDirection: "row", alignItems: "center" },
-  h2: { fontSize: 22, fontWeight: "700", color: c.textStrong, letterSpacing: -0.4, lineHeight: 28 },
-  sub: { fontSize: 13, color: c.muted, marginTop: 8, lineHeight: 19 },
-  section: {
-    marginTop: 24,
-    marginBottom: 10,
-    fontSize: 13,
-    fontWeight: "700",
-    color: c.textStrong,
-    lineHeight: 18,
-  },
-  sectionFirst: {
-    marginTop: 4,
-    marginBottom: 10,
-    fontSize: 13,
-    fontWeight: "700",
-    color: c.textStrong,
-    lineHeight: 18,
-  },
-  sectionBetween: {
-    marginTop: 0,
-    marginBottom: 10,
-    fontSize: 13,
-    fontWeight: "700",
-    color: c.textStrong,
-    lineHeight: 18,
-  },
-  cadenceDivider: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginVertical: 16,
-    paddingHorizontal: 4,
-  },
-  cadenceDividerLine: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: c.line,
-  },
-  cadenceDividerJewel: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: c.primarySoft,
-    borderWidth: 1,
-    borderColor: c.line,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cadenceDividerDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: c.primary,
-  },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: {
-    width: "47.8%",
-    minHeight: 104,
-    borderRadius: 16,
-    padding: 12,
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: c.line,
-    backgroundColor: c.card,
-  },
-  tileCrisis: { backgroundColor: c.redSoft },
-  tileIncident: { backgroundColor: c.amberSoft },
-  tileTop: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-  },
-  badge: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: c.soft,
-  },
-  tileTitle: {
-    color: c.textStrong,
-    fontWeight: "600",
-    fontSize: 14,
-    marginTop: 12,
-    lineHeight: 18,
-  },
-});
+    safe: { flex: 1, backgroundColor: c.bg },
+    scroll: {
+      paddingHorizontal: space.lg,
+      paddingBottom: 32,
+      paddingTop: space.screenTop,
+    },
+    intro: { marginBottom: 16 },
+    introRow: { flexDirection: "row", alignItems: "center" },
+    h2: {
+      fontSize: 22,
+      fontWeight: "700",
+      color: c.textStrong,
+      letterSpacing: -0.4,
+      lineHeight: 28,
+    },
+    sub: { fontSize: 13, color: c.text, marginTop: 8, lineHeight: 19 },
+    section: { ...sectionBase, marginTop: 24 },
+    sectionFirst: { ...sectionBase, marginTop: 4 },
+    sectionBetween: { ...sectionBase, marginTop: 8 },
+    cadenceGap: { height: 16 },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    tile: {
+      width: "47.5%",
+      minHeight: 104,
+      borderRadius: radius.md,
+      padding: 12,
+      justifyContent: "space-between",
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.card,
+      ...elev,
+    },
+    tileCrisis: {
+      backgroundColor: c.dangerSoft,
+      borderColor: c.dangerBorder,
+    },
+    tileIncident: {
+      backgroundColor: c.warningSoft,
+      borderColor: c.warningBorder,
+    },
+    tileTop: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+    },
+    iconChip: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      backgroundColor: c.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    incidentIconChip: {
+      backgroundColor: c.warningSoft,
+    },
+    crisisIconChip: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      backgroundColor: c.dangerSolid,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    badge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tileTitle: {
+      color: c.textStrong,
+      fontWeight: "600",
+      fontSize: 14,
+      marginTop: 12,
+      lineHeight: 18,
+    },
+  });
 }
-

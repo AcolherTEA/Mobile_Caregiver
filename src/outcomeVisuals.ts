@@ -13,31 +13,31 @@ export type FillStatusStyle = Record<
   { bg: string; border: string; fg: string; label: string }
 >;
 
-/** Status visual unificado: verde / amarelo / vermelho — tema atual. */
+/** Status visual: verde = completo · amarelo = pendente/parcial · vermelho = atraso/erro. */
 export function fillStatusStyleFor(c: ThemeColors): FillStatusStyle {
   return {
     complete: {
-      bg: c.tealSoft,
-      border: c.teal,
-      fg: c.tealDark,
+      bg: c.successSoft,
+      border: c.success,
+      fg: c.success,
       label: "Completo",
     },
     partial: {
-      bg: c.amberSoft,
-      border: c.amber,
-      fg: c.amberDark,
+      bg: c.warningSoft,
+      border: c.warningBorder,
+      fg: c.warning,
       label: "Incompleto",
     },
     pending: {
-      bg: c.redSoft,
-      border: c.red,
-      fg: c.red,
+      bg: c.warningSoft,
+      border: c.warningBorder,
+      fg: c.warning,
       label: "Pendente",
     },
     late: {
-      bg: c.redSoft,
-      border: c.red,
-      fg: c.red,
+      bg: c.dangerSoft,
+      border: c.dangerBorder,
+      fg: c.danger,
       label: "Em atraso",
     },
   };

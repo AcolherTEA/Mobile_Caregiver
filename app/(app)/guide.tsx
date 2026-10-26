@@ -27,8 +27,10 @@ export default function GuideScreen() {
           <Text style={styles.alertTitle}>Em emergência</Text>
           <Text style={styles.alertBody}>Se houver risco à vida, ligue imediatamente.</Text>
           <Button tone="red" onPress={() => Linking.openURL("tel:192")}>
-            <Phone size={16} color="#fff" />
-            <Text style={{ color: "#fff", fontWeight: "700", marginLeft: 8 }}>SAMU 192</Text>
+            <Phone size={16} color={colors.onDanger} />
+            <Text style={{ color: colors.onDanger, fontWeight: "700", marginLeft: 8 }}>
+              SAMU 192
+            </Text>
           </Button>
           <Button
             label="Avisar a rede agora (alerta)"
@@ -65,9 +67,17 @@ export default function GuideScreen() {
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
   safe: { flex: 1, backgroundColor: c.bg, paddingHorizontal: space.lg, paddingTop: space.sm },
-  alert: { backgroundColor: c.redSoft, borderRadius: 19, padding: 17, gap: 10, marginBottom: 12 },
-  alertTitle: { fontSize: 18, fontWeight: "700", color: c.red },
-  alertBody: { fontSize: 11, color: c.muted, marginBottom: 8 },
+  alert: {
+    backgroundColor: c.dangerSoft,
+    borderRadius: 19,
+    padding: 17,
+    gap: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: c.dangerBorder,
+  },
+  alertTitle: { fontSize: 18, fontWeight: "700", color: c.danger },
+  alertBody: { fontSize: 12.5, color: c.text, marginBottom: 8 },
   step: {
     flexDirection: "row",
     gap: 11,
@@ -76,20 +86,21 @@ function makeStyles(c: ThemeColors) {
     borderColor: c.line,
     borderRadius: 14,
     padding: 12,
+    backgroundColor: c.card,
   },
   num: {
     width: 31,
     height: 31,
     borderRadius: 9,
-    backgroundColor: c.card,
+    backgroundColor: c.primarySoft,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: c.line,
+    borderColor: c.primaryBorder,
   },
-  numText: { fontSize: 11, fontWeight: "700", color: "#169A8C" },
-  stepTitle: { fontSize: 12, fontWeight: "700", color: c.textStrong },
-  stepBody: { fontSize: 9, color: c.muted, marginTop: 3 },
+  numText: { fontSize: 12, fontWeight: "700", color: c.primary },
+  stepTitle: { fontSize: 14, fontWeight: "700", color: c.textStrong },
+  stepBody: { fontSize: 12.5, color: c.text, marginTop: 3, lineHeight: 17 },
 });
 }
 

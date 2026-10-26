@@ -42,7 +42,7 @@ async function ensureAndroidChannel(Notifications: NotificationsModule) {
       name: "Lembretes Acolher TEA",
       importance,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: "#0B5C6B",
+      lightColor: "#05606E",
     });
     androidChannelOk = true;
   } catch {
