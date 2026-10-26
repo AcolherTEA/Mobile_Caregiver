@@ -232,7 +232,7 @@ export default function DailyScreen() {
                 <TriangleAlert size={20} color={colors.onDanger} />
               </View>
             </View>
-            <Text style={styles.crisisTitle}>Registrar crise</Text>
+            <Text style={styles.tileTitle}>Registrar crise</Text>
           </Pressable>
         </View>
       </ScrollView>
