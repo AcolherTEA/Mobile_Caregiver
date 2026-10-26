@@ -215,7 +215,7 @@ export default function DailyScreen() {
             accessibilityLabel="Intercorrência clínica"
           >
             <View style={styles.tileTop}>
-              <View style={[styles.iconChip, { backgroundColor: colors.card }]}>
+              <View style={[styles.iconChip, styles.incidentIconChip]}>
                 <Thermometer size={20} color={colors.warning} />
               </View>
             </View>

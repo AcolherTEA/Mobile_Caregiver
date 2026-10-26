@@ -64,13 +64,26 @@ async function completeOrConsent(ticket: string): Promise<AuthTokensResponse> {
   }
 }
 
+/**
+ * Web: redireciona a página inteira (popup do expo-web-browser costuma travar
+ * em "Aguarde…" — o callback `/google-callback` completa o ticket).
+ * Nativo: sessão de auth no browser in-app.
+ */
 export async function signInWithGoogle(): Promise<AuthTokensResponse> {
   const isWeb = Platform.OS === "web";
   const platform = isWeb ? "web" : "mobile";
-  const returnUrl = isWeb ? googleWebRedirect() : GOOGLE_MOBILE_REDIRECT;
-
   const authUrl = await getGoogleAuthorizeUrl(platform);
-  const result = await WebBrowser.openAuthSessionAsync(authUrl, returnUrl);
+
+  if (isWeb) {
+    if (typeof window === "undefined") {
+      throw new Error("Login Google indisponível neste ambiente.");
+    }
+    window.location.assign(authUrl);
+    // A página sai; a Promise não resolve (evita setBusy(false) prematuro).
+    return new Promise<AuthTokensResponse>(() => undefined);
+  }
+
+  const result = await WebBrowser.openAuthSessionAsync(authUrl, GOOGLE_MOBILE_REDIRECT);
 
   if (result.type !== "success" || !result.url) {
     throw new Error("Login com Google cancelado.");
@@ -84,9 +97,7 @@ export async function signInWithGoogle(): Promise<AuthTokensResponse> {
   const ticket = params.ticket;
   if (!ticket) {
     throw new Error(
-      isWeb
-        ? "Resposta do Google sem ticket. Confira GOOGLE_OAUTH_REDIRECT_URI (deve ser a URL do Expo /google-callback)."
-        : "Resposta do Google sem ticket. Confira GOOGLE_OAUTH_MOBILE_REDIRECT_URI.",
+      "Resposta do Google sem ticket. Confira GOOGLE_OAUTH_MOBILE_REDIRECT_URI.",
     );
   }
   return completeOrConsent(ticket);
