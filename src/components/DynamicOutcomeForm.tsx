@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { DiaryField } from "../api/types";
-import { space, type ThemeColors } from "../theme";
+import type { DiaryField, UiExample } from "../api/types";
+import { type ThemeColors } from "../theme";
 import { useTheme } from "../theme/ThemeProvider";
+import { FoodExampleCarousel } from "./FoodExampleCarousel";
 import { Field, OptionSelect } from "./ui";
 
 export type AnswerValue = {
@@ -18,6 +19,7 @@ type QuestionBlock = {
   code: string;
   prompt: string;
   required: boolean;
+  uiExamples?: UiExample[] | null;
   fields: DiaryField[];
 };
 
@@ -34,6 +36,15 @@ function likertRange(field: DiaryField): number[] {
   const out: number[] = [];
   for (let i = min; i <= max; i++) out.push(i);
   return out;
+}
+
+/** Escala 0–7 (dias na semana) → grade de chips como no mock de alimentação. */
+function isDayCountScale(field: DiaryField) {
+  return (
+    field.fieldType === "LIKERT" &&
+    field.likertMin === 0 &&
+    field.likertMax === 7
+  );
 }
 
 export function DynamicOutcomeForm({ questions, answers, onChange, disabled }: Props) {
@@ -73,9 +84,16 @@ export function DynamicOutcomeForm({ questions, answers, onChange, disabled }: P
               {q.required ? " *" : ""}
             </Text>
 
+            {q.uiExamples?.length ? (
+              <FoodExampleCarousel
+                examples={q.uiExamples}
+                accessibilityLabel={`Exemplos: ${q.uiExamples.map((e) => e.label).join(", ")}`}
+              />
+            ) : null}
+
             {q.fields.map((f) => (
               <View key={f.code} style={styles.fieldBlock}>
-                {q.fields.length > 1 || f.label !== q.prompt ? (
+                {q.fields.length > 1 || f.label !== q.prompt || isDayCountScale(f) ? (
                   <Text style={styles.label}>
                     {f.label}
                     {f.required ? " *" : ""}
@@ -102,7 +120,30 @@ export function DynamicOutcomeForm({ questions, answers, onChange, disabled }: P
                   />
                 ) : null}
 
-                {f.fieldType === "LIKERT" ? (
+                {f.fieldType === "LIKERT" && isDayCountScale(f) ? (
+                  <View style={styles.daysGrid}>
+                    {likertRange(f).map((n) => {
+                      const selected = answers[f.code]?.numberValue === n;
+                      return (
+                        <Pressable
+                          key={n}
+                          style={[styles.dayChip, selected && styles.dayChipOn]}
+                          onPress={() => setField(f.code, { numberValue: n })}
+                          disabled={disabled}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`${n} dias`}
+                        >
+                          <Text style={[styles.dayChipText, selected && styles.dayChipTextOn]}>
+                            {n}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {f.fieldType === "LIKERT" && !isDayCountScale(f) ? (
                   <OptionSelect
                     label=""
                     placeholder={
@@ -258,6 +299,35 @@ function makeStyles(c: ThemeColors) {
     },
     fieldBlock: { gap: 8 },
     label: { fontSize: 13, fontWeight: "600", color: c.muted },
+    daysGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 6,
+    },
+    dayChip: {
+      width: "11.5%",
+      minWidth: 36,
+      flexGrow: 1,
+      height: 40,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.card,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    dayChipOn: {
+      backgroundColor: c.primary,
+      borderColor: c.primary,
+    },
+    dayChipText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.textStrong,
+    },
+    dayChipTextOn: {
+      color: c.onPrimary,
+    },
     textArea: { minHeight: 96, textAlignVertical: "top", backgroundColor: c.card },
   });
 }

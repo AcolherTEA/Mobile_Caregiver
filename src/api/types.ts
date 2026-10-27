@@ -244,6 +244,7 @@ export type OutcomeCatalogItem = {
     code: string;
     prompt: string;
     required: boolean;
+    uiExamples?: UiExample[] | null;
     fields: Array<{
       code: string;
       label: string;
@@ -255,6 +256,11 @@ export type OutcomeCatalogItem = {
       likertMaxLabel?: string | null;
     }>;
   }>;
+};
+
+export type UiExample = {
+  label: string;
+  icon: string;
 };
 
 export type OutcomeMonitor = {
@@ -295,6 +301,7 @@ export type DiaryCard = {
     code: string;
     prompt: string;
     required: boolean;
+    uiExamples?: UiExample[] | null;
     fields: DiaryField[];
   }>;
 };

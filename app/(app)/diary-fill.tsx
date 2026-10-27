@@ -64,6 +64,7 @@ function mergeQuestions(
         code: string;
         prompt: string;
         required: boolean;
+        uiExamples?: DiaryCard["questions"][number]["uiExamples"];
         fields: Array<Omit<DiaryField, "text" | "boolValue" | "numberValue">>;
       }>
     | undefined,
@@ -74,6 +75,7 @@ function mergeQuestions(
   if (!cardQs.length) {
     return catalogQs.map((q) => ({
       ...q,
+      uiExamples: q.uiExamples ?? null,
       fields: q.fields.map((f) => ({ ...f })),
     }));
   }
@@ -85,6 +87,7 @@ function mergeQuestions(
       code: cq.code,
       prompt: cq.prompt,
       required: cq.required,
+      uiExamples: cq.uiExamples ?? existing?.uiExamples ?? null,
       fields: cq.fields.map((f) => {
         const prev = fieldByCode.get(f.code);
         return {

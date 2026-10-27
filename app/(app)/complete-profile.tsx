@@ -32,8 +32,8 @@ import {
   MunicipalityFields,
   Muted,
   OptionSelect,
+  PageHeading,
   PhoneField,
-  Title,
 } from "../../src/components/ui";
 import {
   formatMunicipality,
@@ -316,11 +316,22 @@ export default function CompleteProfileScreen() {
 
   return (
     <KeyboardForm contentContainerStyle={styles.screen} style={{ backgroundColor: colors.bg }}>
-      <Title>Completar cadastro</Title>
-      <Muted>
-        Campos já registrados pelo médico aparecem bloqueados. Preencha só o que falta
-        {missing.size ? ` (${[...missing].join(", ")})` : ""}.
-      </Muted>
+      <PageHeading
+        title="Completar cadastro"
+        subtitle={
+          missing.size
+            ? `Campos já registrados pelo médico aparecem bloqueados. Preencha só o que falta (${[...missing].join(", ")}).`
+            : "Campos já registrados pelo médico aparecem bloqueados. Preencha só o que falta."
+        }
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else
+            router.replace({
+              pathname: "/(app)/child-profile",
+              params: { patientId },
+            });
+        }}
+      />
       <ErrorText>{error}</ErrorText>
 
       <Field label="Nome" value={fullName} onChangeText={setFullName} editable={!lock("fullName")} />
