@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import {
+  CalendarClock,
   ChevronRight,
   Flame,
   History,
@@ -14,6 +15,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { listConsultations } from "../../../src/api/consultations";
 import { getDiaryBoard, getWeekSummary } from "../../../src/api/diary";
 import { listAdministrations, listMedications } from "../../../src/api/medications";
 import { getPatient } from "../../../src/api/patients";
@@ -131,8 +133,28 @@ export default function HomeScreen() {
     queryFn: () => listAdministrations(patientId!, localDate(), localDate()),
     enabled: !!patientId,
   });
+  const consultationsQuery = useQuery({
+    queryKey: ["consultations", patientId],
+    queryFn: () => listConsultations(patientId!),
+    enabled: !!patientId,
+  });
 
   const activeMeds = (medsQuery.data ?? []).filter((m) => m.active !== false);
+  const upcomingConsultations = useMemo(() => {
+    const now = Date.now();
+    return (consultationsQuery.data ?? [])
+      .filter(
+        (c) =>
+          c.status === "SCHEDULED" &&
+          c.scheduledAt &&
+          new Date(c.scheduledAt).getTime() >= now - 60 * 60 * 1000,
+      )
+      .sort(
+        (a, b) =>
+          new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime(),
+      )
+      .slice(0, 3);
+  }, [consultationsQuery.data]);
   const firstMed = activeMeds[0];
   const medGivenToday = useMemo(() => {
     if (!firstMed) return false;
@@ -265,6 +287,31 @@ export default function HomeScreen() {
             </View>
             <ChevronRight size={18} color={colors.muted} />
           </Pressable>
+        ) : null}
+
+        {upcomingConsultations.length > 0 ? (
+          <View style={{ marginBottom: space.md }}>
+            <Text style={styles.sectionLabel}>Consultas agendadas</Text>
+            {upcomingConsultations.map((c) => (
+              <View key={c.id} style={styles.weekQuestion}>
+                <View style={[styles.iconChip, { backgroundColor: colors.primarySoft, marginRight: 10 }]}>
+                  <CalendarClock size={18} color={accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.wqTitle}>{c.title?.trim() || "Consulta médica"}</Text>
+                  <Text style={styles.weekSub}>
+                    {c.scheduledAt
+                      ? new Date(c.scheduledAt).toLocaleString("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        })
+                      : ""}
+                    {c.physicianName ? ` · ${c.physicianName}` : ""}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
         ) : null}
 
         <Text style={styles.sectionLabel}>Acompanhamento</Text>

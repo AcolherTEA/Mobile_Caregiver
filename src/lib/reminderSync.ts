@@ -78,6 +78,7 @@ async function scheduleItem(Notifications: NotificationsModule, item: ReminderPl
   const date = toTriggerDate(item.fireAt);
   if (!date) return false;
   const identifier = `acolher:${item.id}`.slice(0, 120);
+  const isDiary = String(item.kind ?? "").includes("DIARY_DUE");
 
   const triggerType = Notifications.SchedulableTriggerInputTypes?.DATE;
   const trigger =
@@ -98,6 +99,7 @@ async function scheduleItem(Notifications: NotificationsModule, item: ReminderPl
       title: item.title,
       body: item.body,
       sound: true,
+      ...(isDiary ? { categoryIdentifier: "DIARY_DUE" } : {}),
       data: {
         source: SOURCE,
         kind: item.kind,
@@ -118,6 +120,17 @@ export async function syncLocalRemindersFromApi(): Promise<{
   if (syncing) return syncing;
   syncing = (async () => {
     const Notifications = await getNotifications();
+    try {
+      await Notifications?.setNotificationCategoryAsync?.("DIARY_DUE", [
+        {
+          identifier: "PREENCHER",
+          buttonTitle: "Preencher",
+          options: { opensAppToForeground: true },
+        },
+      ]);
+    } catch {
+      // categoria opcional
+    }
     if (!Notifications) {
       return {
         scheduled: 0,

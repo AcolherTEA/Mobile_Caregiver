@@ -16,12 +16,12 @@ export default function WelcomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.glow} pointerEvents="none" />
       <View style={styles.topBar}>
         <View style={{ flex: 1 }} />
         <ThemeToggle compact />
       </View>
       <View style={styles.center}>
+        <View style={styles.glow} pointerEvents="none" />
         <Logo large wordmark />
         <Text style={styles.title}>Cuidar fica mais leve junto</Text>
         <Text style={styles.sub}>cuidar é lembrar.</Text>
@@ -50,10 +50,12 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
     },
     glow: {
       position: "absolute",
-      top: isDark ? 80 : 40,
-      alignSelf: "center",
+      top: "42%",
+      left: "50%",
       width: 280,
       height: 280,
+      marginTop: -140,
+      marginLeft: -140,
       borderRadius: 140,
       backgroundColor: isDark ? "rgba(45,212,212,0.14)" : c.surfaceTint,
       opacity: isDark ? 1 : 0.55,
@@ -72,6 +74,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       paddingHorizontal: 15,
       paddingBottom: 40,
       zIndex: 1,
+      overflow: "visible",
     },
     title: {
       fontSize: 28,

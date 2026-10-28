@@ -14,6 +14,7 @@ import {
   updateCareReminder,
   type CareReminder,
 } from "../../src/api/careReminders";
+import { listConsultations } from "../../src/api/consultations";
 import {
   createMedication,
   deleteMedication,
@@ -135,8 +136,27 @@ export default function RemindersScreen() {
     queryFn: () => listMedications(patientId!),
     enabled: !!patientId,
   });
+  const consultationsQuery = useQuery({
+    queryKey: ["consultations", patientId],
+    queryFn: () => listConsultations(patientId!),
+    enabled: !!patientId,
+  });
 
   const types = typesQuery.data ?? [];
+  const upcomingConsultations = useMemo(() => {
+    const now = Date.now();
+    return (consultationsQuery.data ?? [])
+      .filter(
+        (c) =>
+          (c.status === "SCHEDULED" || c.status === "IN_PROGRESS") &&
+          (!c.scheduledAt || new Date(c.scheduledAt).getTime() >= now - 24 * 60 * 60 * 1000),
+      )
+      .sort((a, b) => {
+        const ta = a.scheduledAt ? new Date(a.scheduledAt).getTime() : 0;
+        const tb = b.scheduledAt ? new Date(b.scheduledAt).getTime() : 0;
+        return ta - tb;
+      });
+  }, [consultationsQuery.data]);
   const selectedType = useMemo(
     () => types.find((t) => t.id === typeId) ?? types[0],
     [types, typeId],
@@ -296,6 +316,32 @@ export default function RemindersScreen() {
           onBack={() => router.back()}
         />
         <ErrorText>{error}</ErrorText>
+
+        {upcomingConsultations.length > 0 ? (
+          <>
+            <Text style={styles.section}>Consultas médicas</Text>
+            {upcomingConsultations.map((c) => (
+              <Card key={c.id} style={{ gap: 6 }}>
+                <Text style={styles.typeTag}>
+                  {c.status === "IN_PROGRESS" ? "Em andamento" : "Agendada"}
+                </Text>
+                <Text style={styles.name}>{c.title?.trim() || "Consulta médica"}</Text>
+                <Text style={styles.meta}>
+                  {c.scheduledAt
+                    ? new Date(c.scheduledAt).toLocaleString("pt-BR", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })
+                    : "—"}
+                  {c.physicianName ? ` · Dr(a). ${c.physicianName}` : ""}
+                </Text>
+                {c.recommendations ? (
+                  <Text style={styles.meta}>Orientações: {c.recommendations}</Text>
+                ) : null}
+              </Card>
+            ))}
+          </>
+        ) : null}
 
         {(medsQuery.data ?? []).map((med) => (
           <Card key={med.id} style={{ gap: 8 }}>

@@ -5,11 +5,13 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { BiometricLockGate } from "../src/components/BiometricLockGate";
 import {
   attachNotificationResponseListener,
   startReminderSyncOnAppState,
 } from "../src/lib/notifications";
 import { useAuthStore } from "../src/stores/authStore";
+import { useBiometricStore } from "../src/stores/biometricStore";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 
 const queryClient = new QueryClient({
@@ -22,6 +24,7 @@ function RootNavigation() {
   const { colors, isDark } = useTheme();
   const setHydrated = useAuthStore((s) => s.setHydrated);
   const session = useAuthStore((s) => s.session);
+  const setBioHydrated = useBiometricStore((s) => s.setHydrated);
 
   useEffect(() => {
     const unsub = useAuthStore.persist.onFinishHydration(() => setHydrated(true));
@@ -30,6 +33,14 @@ function RootNavigation() {
     }
     return unsub;
   }, [setHydrated]);
+
+  useEffect(() => {
+    const unsub = useBiometricStore.persist.onFinishHydration(() => setBioHydrated(true));
+    if (useBiometricStore.persist.hasHydrated()) {
+      setBioHydrated(true);
+    }
+    return unsub;
+  }, [setBioHydrated]);
 
   useEffect(() => {
     if (!session) return;
@@ -47,18 +58,20 @@ function RootNavigation() {
   return (
     <>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.bg },
-          headerTintColor: colors.primaryDark,
-          headerTitleStyle: { color: colors.text, fontWeight: "700" },
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(app)" options={{ headerShown: false }} />
-      </Stack>
+      <BiometricLockGate>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.bg },
+            headerTintColor: colors.primaryDark,
+            headerTitleStyle: { color: colors.text, fontWeight: "700" },
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="(app)" options={{ headerShown: false }} />
+        </Stack>
+      </BiometricLockGate>
     </>
   );
 }

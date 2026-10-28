@@ -60,6 +60,8 @@ function friendlyType(type: string) {
       return "Diário";
     case "CARE_REMINDER_DUE":
       return "Lembrete de cuidado";
+    case "CONSULTATION_DUE":
+      return "Consulta médica";
     case "CRISIS_ALERT":
       return "Crise";
     default:

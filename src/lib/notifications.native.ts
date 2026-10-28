@@ -9,10 +9,14 @@ import { usePatientStore } from "../stores/patientStore";
 const isExpoGoAndroid =
   Constants.appOwnership === "expo" && Platform.OS === "android";
 
+export const DIARY_CATEGORY_ID = "DIARY_DUE";
+export const DIARY_ACTION_FILL = "PREENCHER";
+
 type NotificationsModule = typeof import("expo-notifications");
 
 let notificationsPromise: Promise<NotificationsModule | null> | null = null;
 let responseSub: { remove: () => void } | null = null;
+let handledResponseId: string | null = null;
 
 async function getNotifications(): Promise<NotificationsModule | null> {
   if (!notificationsPromise) {
@@ -38,6 +42,25 @@ async function getNotifications(): Promise<NotificationsModule | null> {
   return notificationsPromise;
 }
 
+/** Categorias com ação "Preencher" (iOS; Android mostra quando suportado). */
+export async function ensureDiaryNotificationCategory(): Promise<void> {
+  const Notifications = await getNotifications();
+  if (!Notifications?.setNotificationCategoryAsync) return;
+  try {
+    await Notifications.setNotificationCategoryAsync(DIARY_CATEGORY_ID, [
+      {
+        identifier: DIARY_ACTION_FILL,
+        buttonTitle: "Preencher",
+        options: {
+          opensAppToForeground: true,
+        },
+      },
+    ]);
+  } catch {
+    // Expo Go / plataforma sem categorias
+  }
+}
+
 function openFromNotificationData(data: Record<string, unknown> | undefined) {
   if (!data) return;
   const patientId = data.patientId ? String(data.patientId) : null;
@@ -61,40 +84,70 @@ function openFromNotificationData(data: Record<string, unknown> | undefined) {
     return;
   }
   if (kind.includes("DIARY_DUE") || data.outcomeCode) {
+    const dueDate = data.dueDate ? String(data.dueDate) : data.date ? String(data.date) : "";
     router.push({
       pathname: "/(app)/diary-fill",
       params: {
         ...(patientId ? { patientId } : {}),
         outcomeCode: String(data.outcomeCode ?? ""),
+        ...(dueDate ? { date: dueDate } : {}),
       },
     });
     return;
   }
-  if (kind.includes("CARE_REMINDER")) {
+  if (kind.includes("CARE_REMINDER") || kind.includes("CONSULTATION")) {
     router.push("/(app)/reminders");
   }
 }
 
-/** Escuta toque em notificação local/remota. */
+function handleNotificationResponse(
+  response: {
+    actionIdentifier?: string;
+    notification: { request: { identifier?: string; content: { data?: unknown } } };
+  },
+) {
+  const action = response.actionIdentifier ?? "";
+  // DEFAULT = toque no corpo; PREENCHER = ação da categoria
+  if (
+    action &&
+    action !== "DEFAULT" &&
+    action !== DIARY_ACTION_FILL &&
+    // iOS legado
+    action !== "com.apple.UNNotificationDefaultActionIdentifier"
+  ) {
+    return;
+  }
+  const responseId =
+    response.notification.request.identifier ??
+    JSON.stringify(response.notification.request.content.data ?? {});
+  if (handledResponseId === responseId) return;
+  handledResponseId = responseId;
+  openFromNotificationData(
+    response.notification.request.content.data as Record<string, unknown> | undefined,
+  );
+}
+
+/** Escuta toque / ação em notificação local/remota. */
 export async function attachNotificationResponseListener(): Promise<() => void> {
   const Notifications = await getNotifications();
   if (!Notifications) return () => undefined;
   try {
+    await ensureDiaryNotificationCategory();
     if (responseSub) {
       responseSub.remove();
       responseSub = null;
     }
     responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as
-        | Record<string, unknown>
-        | undefined;
-      openFromNotificationData(data);
+      handleNotificationResponse(response);
     });
     const last = await Notifications.getLastNotificationResponseAsync();
     if (last) {
-      openFromNotificationData(
-        last.notification.request.content.data as Record<string, unknown> | undefined,
-      );
+      handleNotificationResponse(last);
+      try {
+        await Notifications.clearLastNotificationResponseAsync?.();
+      } catch {
+        // API opcional conforme versão
+      }
     }
   } catch {
     return () => undefined;

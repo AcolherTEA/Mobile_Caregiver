@@ -1,24 +1,31 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
 import {
   Bell,
   BookOpen,
   ChevronRight,
+  Fingerprint,
   LogOut,
   Baby,
   ListChecks,
   Users,
   CalendarHeart,
 } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
 import { Logo } from "../../../src/components/Logo";
 import { ThemeToggle } from "../../../src/components/ThemeToggle";
 import { Avatar } from "../../../src/components/ui";
+import {
+  authenticateWithBiometrics,
+  getBiometricCapability,
+  type BiometricCapability,
+} from "../../../src/lib/biometrics";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
+import { useBiometricStore } from "../../../src/stores/biometricStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
@@ -75,11 +82,46 @@ export default function ProfileScreen() {
   const session = useAuthStore((s) => s.session);
   const clear = useAuthStore((s) => s.clearSession);
   const clearPatient = usePatientStore((s) => s.setSelectedPatientId);
+  const biometricEnabled = useBiometricStore((s) => s.enabled);
+  const setBiometricEnabled = useBiometricStore((s) => s.setEnabled);
+  const setBiometricLocked = useBiometricStore((s) => s.setLocked);
   const user = session?.user;
+  const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
+  const [bioBusy, setBioBusy] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    void getBiometricCapability().then(setBioCap);
+  }, []);
+
+  const onToggleBiometric = async (next: boolean) => {
+    if (bioBusy) return;
+    setBioBusy(true);
+    try {
+      if (next) {
+        const cap = bioCap ?? (await getBiometricCapability());
+        if (!cap.available || !cap.enrolled) {
+          setBioCap(cap);
+          return;
+        }
+        const auth = await authenticateWithBiometrics(`Ativar ${cap.label}`);
+        if (!auth.success) return;
+        setBiometricEnabled(true);
+        setBiometricLocked(false);
+      } else {
+        setBiometricEnabled(false);
+        setBiometricLocked(false);
+      }
+    } finally {
+      setBioBusy(false);
+    }
+  };
 
   const onLogout = async () => {
     await logout();
     clearPatient(null);
+    setBiometricEnabled(false);
+    setBiometricLocked(false);
     clear();
     router.replace("/(auth)/welcome");
   };
@@ -100,6 +142,31 @@ export default function ProfileScreen() {
           <Text style={styles.appearanceLabel}>Aparência</Text>
           <ThemeToggle />
         </View>
+
+        {Platform.OS !== "web" ? (
+          <View style={styles.bioCard}>
+            <View style={styles.bioIconWrap}>
+              <Fingerprint size={18} color={colors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>
+                {bioCap?.label ?? "Biometria"}
+              </Text>
+              <Text style={styles.rowHint}>
+                {bioCap?.message ??
+                  "Desbloqueie o app sem digitar senha. A biometria não é enviada ao servidor."}
+              </Text>
+            </View>
+            <Switch
+              value={biometricEnabled}
+              onValueChange={(v) => void onToggleBiometric(v)}
+              disabled={bioBusy || (bioCap != null && (!bioCap.available || !bioCap.enrolled))}
+              trackColor={{ false: colors.line, true: colors.primarySoft }}
+              thumbColor={biometricEnabled ? colors.primary : colors.muted}
+              accessibilityLabel="Ativar desbloqueio biométrico"
+            />
+          </View>
+        ) : null}
 
         <Text style={styles.sectionLabel}>Conta e cuidado</Text>
         {links.map((item) => (
@@ -202,6 +269,26 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       letterSpacing: 0.4,
       color: c.muted,
       lineHeight: 20,
+    },
+    bioCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: 15,
+      padding: 14,
+      marginTop: 12,
+      backgroundColor: c.card,
+      ...elev,
+    },
+    bioIconWrap: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      backgroundColor: c.primarySoft,
+      alignItems: "center",
+      justifyContent: "center",
     },
     row: {
       flexDirection: "row",

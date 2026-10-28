@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "br.com.acolhertea.caregiver"
+      "bundleIdentifier": "br.com.acolhertea.caregiver",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "O Acolher TEA usa Face ID apenas para desbloquear o app neste aparelho. A biometria não é enviada nem armazenada pelo Acolher."
+      }
     },
     "android": {
       "package": "br.com.acolhertea.caregiver",
@@ -36,6 +39,7 @@
       ],
       "expo-router",
       "expo-secure-store",
+      "expo-local-authentication",
       "expo-web-browser",
       "expo-status-bar"
     ]
