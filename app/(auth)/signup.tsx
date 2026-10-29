@@ -34,7 +34,11 @@ export default function SignupScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
-  const params = useLocalSearchParams<{ inviteToken?: string }>();
+  const params = useLocalSearchParams<{
+    inviteToken?: string;
+    registrationInviteToken?: string;
+    email?: string;
+  }>();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
@@ -47,6 +51,10 @@ export default function SignupScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const registrationInviteToken =
+    typeof params.registrationInviteToken === "string" ? params.registrationInviteToken : "";
+  const patientInviteToken = typeof params.inviteToken === "string" ? params.inviteToken : "";
+
   useEffect(() => {
     fetchRequiredTerms("REGISTER")
       .then(setTerms)
@@ -56,12 +64,18 @@ export default function SignupScreen() {
       });
   }, []);
 
+  useEffect(() => {
+    if (typeof params.email === "string" && params.email.trim()) {
+      setEmail(params.email.trim().toLowerCase());
+    }
+  }, [params.email]);
+
   const finishSession = async (tokens: Parameters<typeof setSession>[0]) => {
     setSession(tokens);
-    const inviteToken = typeof params.inviteToken === "string" ? params.inviteToken : "";
-    if (inviteToken) {
+    // Convite de vínculo a paciente (médico → cuidador), distinto do convite de cadastro do admin.
+    if (patientInviteToken) {
       try {
-        await acceptCaregiverInvite(inviteToken);
+        await acceptCaregiverInvite(patientInviteToken);
       } catch (err) {
         Alert.alert(
           "Convite",
@@ -98,6 +112,7 @@ export default function SignupScreen() {
           password,
           phone: phone || undefined,
           termAcceptances: acceptances,
+          registrationInviteToken: registrationInviteToken || undefined,
         }),
       );
     } catch (err) {
@@ -121,8 +136,13 @@ export default function SignupScreen() {
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>
           Cadastro com CPF e e-mail. Depois você pode entrar com Google na tela de login.
         </Muted>
-        {params.inviteToken ? (
-          <Text style={styles.invite}>Convite detectado — será aceito após o cadastro.</Text>
+        {registrationInviteToken ? (
+          <Text style={styles.invite}>
+            Convite de cadastro detectado — use o e-mail convidado.
+          </Text>
+        ) : null}
+        {patientInviteToken ? (
+          <Text style={styles.invite}>Convite de paciente detectado — será aceito após o cadastro.</Text>
         ) : null}
 
         <Field label="Nome completo" value={fullName} onChangeText={setFullName} autoComplete="name" />

@@ -59,8 +59,14 @@ export async function registerCaregiver(input: {
   password: string;
   phone?: string;
   termAcceptances: Record<string, boolean>;
+  registrationInviteToken?: string;
 }): Promise<AuthTokensResponse> {
-  return apiFetch<AuthTokensResponse>("/api/v1/auth/register", {
+  const params = new URLSearchParams();
+  if (input.registrationInviteToken?.trim()) {
+    params.set("registrationInviteToken", input.registrationInviteToken.trim());
+  }
+  const qs = params.toString();
+  return apiFetch<AuthTokensResponse>(`/api/v1/auth/register${qs ? `?${qs}` : ""}`, {
     method: "POST",
     body: JSON.stringify({
       role: "CAREGIVER",
