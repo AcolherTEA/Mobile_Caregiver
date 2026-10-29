@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import {
+  AlertCircle,
   CalendarClock,
+  CheckCircle2,
   ChevronRight,
+  Clock3,
   Flame,
   History,
   Moon,
@@ -18,16 +21,27 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { listConsultations } from "../../../src/api/consultations";
 import { getDiaryBoard, getWeekSummary } from "../../../src/api/diary";
 import { listAdministrations, listMedications } from "../../../src/api/medications";
+import type { Medication } from "../../../src/api/types";
 import { getPatient } from "../../../src/api/patients";
 import { Logo } from "../../../src/components/Logo";
 import { ScoreRing } from "../../../src/components/ScoreRing";
 import { Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
+import {
+  buildDaySlots,
+  type DayDoseSlot,
+} from "../../../src/lib/medicationDaySlots";
 import { formatMedicationDose } from "../../../src/lib/medicationDose";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
 import { useTheme } from "../../../src/theme/ThemeProvider";
+
+type UpcomingDose = {
+  key: string;
+  medication: Medication;
+  slot: DayDoseSlot;
+};
 
 type TileTone = "default" | "incident" | "danger";
 
@@ -140,7 +154,11 @@ export default function HomeScreen() {
     enabled: !!patientId,
   });
 
-  const activeMeds = (medsQuery.data ?? []).filter((m) => m.active !== false);
+  const today = localDate();
+  const activeMeds = useMemo(
+    () => (medsQuery.data ?? []).filter((m) => m.active !== false),
+    [medsQuery.data],
+  );
   const upcomingConsultations = useMemo(() => {
     const now = Date.now();
     return (consultationsQuery.data ?? [])
@@ -156,13 +174,29 @@ export default function HomeScreen() {
       )
       .slice(0, 3);
   }, [consultationsQuery.data]);
-  const firstMed = activeMeds[0];
-  const medGivenToday = useMemo(() => {
-    if (!firstMed) return false;
-    return (adminsQuery.data ?? []).some(
-      (a) => a.medicationId === firstMed.id && a.status !== "SKIPPED",
-    );
-  }, [adminsQuery.data, firstMed]);
+
+  const upcomingDoses = useMemo(() => {
+    const admins = adminsQuery.data ?? [];
+    const open: UpcomingDose[] = [];
+    for (const med of activeMeds) {
+      const slots = buildDaySlots(med, admins, today);
+      for (const slot of slots) {
+        if (slot.status === "overdue" || slot.status === "pending") {
+          open.push({ key: `${med.id}:${slot.key}`, medication: med, slot });
+        }
+      }
+    }
+    return open.sort((a, b) => {
+      const rank = (s: DayDoseSlot["status"]) => (s === "overdue" ? 0 : 1);
+      const byStatus = rank(a.slot.status) - rank(b.slot.status);
+      if (byStatus !== 0) return byStatus;
+      return a.slot.plannedMinutes - b.slot.plannedMinutes;
+    });
+  }, [activeMeds, adminsQuery.data, today]);
+
+  const overdueDoses = upcomingDoses.filter((d) => d.slot.status === "overdue");
+  const nextDoses = upcomingDoses.filter((d) => d.slot.status === "pending");
+  const openDoseCount = upcomingDoses.length;
 
   useFocusEffect(
     useCallback(() => {
@@ -330,7 +364,7 @@ export default function HomeScreen() {
           <HomeTile
             styles={styles}
             title="Medicações"
-            badge={activeMeds.length || undefined}
+            badge={openDoseCount || activeMeds.length || undefined}
             icon={<Pill size={20} color={accent} />}
             colors={colors}
             onPress={() => router.push("/(app)/medications-today")}
@@ -371,28 +405,131 @@ export default function HomeScreen() {
           />
         </View>
 
-        {firstMed ? (
-          <Pressable
-            style={styles.medMini}
-            onPress={() => router.push("/(app)/medications-today")}
-          >
-            <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.medName}>
-                {firstMed.name}
-                {formatMedicationDose(firstMed.dose, firstMed.doseUnit)
-                  ? ` · ${formatMedicationDose(firstMed.dose, firstMed.doseUnit)}`
-                  : ""}
-              </Text>
+        {activeMeds.length ? (
+          <View style={styles.dosesSection}>
+            <View style={styles.dosesHeader}>
+              <Text style={styles.sectionLabelTight}>Próximas doses</Text>
+              <Pressable
+                onPress={() => router.push("/(app)/medications-today")}
+                accessibilityRole="button"
+                accessibilityLabel="Ver todas as medicações de hoje"
+              >
+                <Text style={styles.dosesLink}>Ver todas</Text>
+              </Pressable>
             </View>
-            <View style={[styles.medDone, medGivenToday && { backgroundColor: colors.success }]}>
-              <Text style={styles.medDoneText}>
-                {medGivenToday ? "Administrado ✓" : "Registrar"}
-              </Text>
-            </View>
-          </Pressable>
+
+            {overdueDoses.length ? (
+              <View style={styles.dosesGroup}>
+                <View style={styles.dosesGroupTitle}>
+                  <AlertCircle size={14} color={colors.danger} />
+                  <Text style={[styles.dosesGroupLabel, { color: colors.danger }]}>
+                    Atrasadas · {overdueDoses.length}
+                  </Text>
+                </View>
+                {overdueDoses.map((item) => (
+                  <DoseRow
+                    key={item.key}
+                    item={item}
+                    styles={styles}
+                    colors={colors}
+                    today={today}
+                  />
+                ))}
+              </View>
+            ) : null}
+
+            {nextDoses.length ? (
+              <View style={styles.dosesGroup}>
+                <View style={styles.dosesGroupTitle}>
+                  <Clock3 size={14} color={colors.muted} />
+                  <Text style={styles.dosesGroupLabel}>
+                    Seguintes · {nextDoses.length}
+                  </Text>
+                </View>
+                {nextDoses.slice(0, 4).map((item) => (
+                  <DoseRow
+                    key={item.key}
+                    item={item}
+                    styles={styles}
+                    colors={colors}
+                    today={today}
+                  />
+                ))}
+                {nextDoses.length > 4 ? (
+                  <Pressable
+                    style={styles.moreDoses}
+                    onPress={() => router.push("/(app)/medications-today")}
+                  >
+                    <Text style={styles.moreDosesText}>
+                      +{nextDoses.length - 4} dose(s) ainda hoje
+                    </Text>
+                    <ChevronRight size={16} color={colors.primary} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+
+            {!openDoseCount ? (
+              <View style={styles.dosesDone}>
+                <CheckCircle2 size={18} color={colors.success} />
+                <Text style={styles.dosesDoneText}>
+                  Todas as doses de hoje registradas
+                </Text>
+              </View>
+            ) : null}
+          </View>
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function DoseRow({
+  item,
+  styles,
+  colors,
+  today,
+}: {
+  item: UpcomingDose;
+  styles: ReturnType<typeof makeStyles>;
+  colors: ThemeColors;
+  today: string;
+}) {
+  const { medication: med, slot } = item;
+  const doseLabel = formatMedicationDose(med.dose, med.doseUnit);
+  const late = slot.status === "overdue";
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.doseRow, late && styles.doseRowLate, pressed && { opacity: 0.9 }]}
+      onPress={() =>
+        router.push({
+          pathname: "/(app)/medication-admin",
+          params: {
+            medicationId: med.id,
+            ...(slot.timeId ? { medicationTimeId: slot.timeId } : {}),
+            date: today,
+          },
+        })
+      }
+      accessibilityRole="button"
+      accessibilityLabel={`${late ? "Registrar dose atrasada" : "Registrar dose"} de ${med.name} às ${slot.timeLabel}`}
+    >
+      <View style={styles.doseTimeChip}>
+        <Text style={[styles.doseTime, late && { color: colors.danger }]}>{slot.timeLabel}</Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={styles.doseName} numberOfLines={1}>
+          {med.name}
+          {doseLabel ? ` · ${doseLabel}` : ""}
+        </Text>
+        <Text style={[styles.doseMeta, late && { color: colors.danger }]}>
+          {late ? "Atrasada" : "Ainda não dada"}
+        </Text>
+      </View>
+      <View style={[styles.doseBtn, late && styles.doseBtnLate]}>
+        <Text style={[styles.doseBtnText, late && styles.doseBtnTextLate]}>Registrar</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -572,25 +709,107 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       lineHeight: 18,
       color: c.textStrong,
     },
-    medMini: {
+    sectionLabelTight: {
+      fontSize: 13,
+      fontWeight: "600",
+      letterSpacing: 0.4,
+      color: c.muted,
+      lineHeight: 18,
+    },
+    dosesSection: {
+      marginTop: 16,
+      gap: 10,
+    },
+    dosesHeader: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+      gap: 12,
+    },
+    dosesLink: { fontSize: 13, fontWeight: "700", color: c.primary },
+    dosesGroup: { gap: 8 },
+    dosesGroupTitle: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 2,
+    },
+    dosesGroupLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.muted,
+    },
+    doseRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
       borderWidth: 1,
       borderColor: c.line,
-      borderRadius: 17,
-      padding: 12,
-      marginTop: 16,
+      borderRadius: radius.md,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
       backgroundColor: c.card,
       ...elev,
     },
-    medName: { fontSize: 12.5, fontWeight: "700", color: c.textStrong },
-    medDone: {
-      borderRadius: 11,
-      paddingVertical: 11,
-      paddingHorizontal: 13,
+    doseRowLate: {
+      borderColor: c.dangerBorder,
+      backgroundColor: c.dangerSoft,
+    },
+    doseTimeChip: {
+      minWidth: 52,
+      alignItems: "center",
+    },
+    doseTime: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: c.textStrong,
+      letterSpacing: -0.3,
+    },
+    doseName: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: c.textStrong,
+      lineHeight: 18,
+    },
+    doseMeta: {
+      fontSize: 11,
+      color: c.muted,
+      marginTop: 2,
+      lineHeight: 14,
+    },
+    doseBtn: {
+      borderRadius: radius.pill,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
       backgroundColor: c.primary,
     },
-    medDoneText: { color: c.onPrimary, fontSize: 12, fontWeight: "700" },
+    doseBtnLate: { backgroundColor: c.danger },
+    doseBtnText: { color: c.onPrimary, fontSize: 12, fontWeight: "700" },
+    doseBtnTextLate: { color: c.onDanger },
+    moreDoses: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+      paddingVertical: 8,
+    },
+    moreDosesText: { fontSize: 12, fontWeight: "600", color: c.primary },
+    dosesDone: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      borderWidth: 1,
+      borderColor: c.line,
+      borderRadius: radius.md,
+      padding: 14,
+      backgroundColor: c.card,
+    },
+    dosesDoneText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: c.success,
+      lineHeight: 18,
+    },
   });
 }
