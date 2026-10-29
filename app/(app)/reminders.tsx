@@ -335,6 +335,19 @@ export default function RemindersScreen() {
                     : "—"}
                   {c.physicianName ? ` · Dr(a). ${c.physicianName}` : ""}
                 </Text>
+                {c.careSite ? (
+                  <Text style={styles.meta}>
+                    Local:{" "}
+                    {[
+                      c.careSite.organizationName,
+                      c.careSite.name,
+                      c.careSite.addressLine,
+                      [c.careSite.city, c.careSite.state].filter(Boolean).join("/"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                ) : null}
                 {c.recommendations ? (
                   <Text style={styles.meta}>Orientações: {c.recommendations}</Text>
                 ) : null}

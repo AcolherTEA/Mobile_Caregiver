@@ -308,6 +308,16 @@ export default function HomeScreen() {
                       : ""}
                     {c.physicianName ? ` · ${c.physicianName}` : ""}
                   </Text>
+                  {c.careSite ? (
+                    <Text style={styles.weekSub}>
+                      {[c.careSite.organizationName, c.careSite.name, c.careSite.addressLine]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      {c.careSite.city
+                        ? ` · ${c.careSite.city}${c.careSite.state ? `/${c.careSite.state}` : ""}`
+                        : ""}
+                    </Text>
+                  ) : null}
                 </View>
               </View>
             ))}
