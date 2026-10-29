@@ -156,7 +156,7 @@ export default function DayScreen() {
           <Button
             label="Registrar medicação"
             onPress={() =>
-              router.push({ pathname: "/(app)/medication-admin", params: { date } })
+              router.push({ pathname: "/(app)/medications-today", params: { date } })
             }
           />
           <Button

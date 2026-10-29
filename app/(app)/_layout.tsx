@@ -43,6 +43,7 @@ export default function AppLayout() {
         <Stack.Screen name="attach" />
         <Stack.Screen name="day" />
         <Stack.Screen name="medication-admin" />
+        <Stack.Screen name="medications-today" />
         <Stack.Screen name="reminder-settings" />
         <Stack.Screen name="record" />
         <Stack.Screen name="notified" />

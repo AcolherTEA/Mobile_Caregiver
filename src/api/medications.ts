@@ -56,25 +56,38 @@ export function listAdministrations(patientId: string, from?: string, to?: strin
   );
 }
 
-export function createAdministration(
-  patientId: string,
-  body: {
-    medicationId?: string | null;
-    plannedTimeId?: string | null;
-    plannedAt?: string | null;
-    administeredAt: string;
-    status: AdministrationStatus;
-    varianceFlags?: string[] | null;
-    actualDose?: string | null;
-    actualNotes?: string | null;
-    medicationName?: string | null;
-    medicationDose?: string | null;
-  },
-) {
+export type SaveAdministrationBody = {
+  medicationId?: string | null;
+  plannedTimeId?: string | null;
+  plannedAt?: string | null;
+  administeredAt: string;
+  status: AdministrationStatus;
+  varianceFlags?: string[] | null;
+  actualDose?: string | null;
+  actualNotes?: string | null;
+  medicationName?: string | null;
+  medicationDose?: string | null;
+};
+
+export function createAdministration(patientId: string, body: SaveAdministrationBody) {
   return apiFetch<Administration>(
     `/api/v1/patients/${patientId}/medications/administrations`,
     {
       method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function updateAdministration(
+  patientId: string,
+  administrationId: string,
+  body: SaveAdministrationBody,
+) {
+  return apiFetch<Administration>(
+    `/api/v1/patients/${patientId}/medications/administrations/${administrationId}`,
+    {
+      method: "PUT",
       body: JSON.stringify(body),
     },
   );

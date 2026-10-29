@@ -1,0 +1,53 @@
+import type { DoseUnit } from "../api/types";
+
+export const DOSE_UNITS: Array<{ code: DoseUnit; label: string }> = [
+  { code: "ML", label: "ml" },
+  { code: "MG", label: "mg" },
+  { code: "G", label: "g" },
+  { code: "MCG", label: "mcg" },
+  { code: "DROP", label: "gotas" },
+  { code: "CAPSULE", label: "cápsulas" },
+  { code: "TABLET", label: "comprimidos" },
+  { code: "SACHET", label: "sachês" },
+  { code: "IU", label: "UI" },
+  { code: "PUFF", label: "jatos" },
+  { code: "OTHER", label: "outra" },
+];
+
+export function unitLabel(code?: DoseUnit | null) {
+  if (!code || code === "OTHER") return "";
+  return DOSE_UNITS.find((u) => u.code === code)?.label ?? "";
+}
+
+/** Exibe "3 gotas" mesmo quando a API guarda dose="3" e doseUnit="DROP". */
+export function formatMedicationDose(
+  dose?: string | null,
+  doseUnit?: DoseUnit | null,
+): string {
+  const trimmed = dose?.trim() ?? "";
+  if (!trimmed) return "";
+
+  const label = unitLabel(doseUnit);
+  if (!label) return trimmed;
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes(label.toLowerCase())) return trimmed;
+
+  // Evita "3 mg mg" se dose já veio com outra unidade textual
+  const known = DOSE_UNITS.map((u) => u.label).filter(Boolean);
+  if (known.some((u) => lower.endsWith(` ${u}`) || lower === u)) return trimmed;
+
+  return `${trimmed} ${label}`;
+}
+
+export function parseDose(dose?: string | null, unit?: DoseUnit | null) {
+  if (!dose) return { amount: "", unit: unit ?? ("ML" as DoseUnit) };
+  const known = DOSE_UNITS.map((u) => u.label).join("|");
+  const re = new RegExp(`^(.*?)\\s*(${known})\\s*$`, "i");
+  const m = dose.trim().match(re);
+  if (m) {
+    const found = DOSE_UNITS.find((u) => u.label.toLowerCase() === m[2].toLowerCase());
+    return { amount: m[1].trim(), unit: unit ?? found?.code ?? ("OTHER" as DoseUnit) };
+  }
+  return { amount: dose.trim(), unit: unit ?? ("ML" as DoseUnit) };
+}

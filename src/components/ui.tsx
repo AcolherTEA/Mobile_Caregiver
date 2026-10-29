@@ -27,7 +27,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { ArrowLeft, Check, ChevronDown } from "lucide-react-native";
+import { ArrowLeft, Check, ChevronDown, Clock } from "lucide-react-native";
 
 import {
   BRAZIL_STATE_OPTIONS,
@@ -146,6 +146,20 @@ function makeStyles(c: ThemeColors) {
       paddingVertical: 14,
       fontSize: 14,
       color: c.text,
+    },
+    timeColumns: {
+      flexDirection: "row",
+      gap: 12,
+      maxHeight: 280,
+      marginTop: 4,
+    },
+    timeColumn: { flex: 1 },
+    timeColumnLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.muted,
+      textAlign: "center",
+      marginBottom: 8,
     },
     error: { color: c.red, fontSize: 12, marginTop: 8 },
     loading: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: c.bg },
@@ -534,6 +548,142 @@ export function DateField({
         accessibilityHint={hint ?? "Dia, mês e ano"}
         onFocus={bringIntoView}
       />
+    </View>
+  );
+}
+
+const TIME_HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const TIME_MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+
+function parseHHmm(value: string): { hour: string; minute: string } {
+  const m = /^(\d{2}):(\d{2})$/.exec((value || "").trim());
+  if (!m) return { hour: "12", minute: "00" };
+  const hour = String(Math.min(23, Math.max(0, Number(m[1])))).padStart(2, "0");
+  const minute = String(Math.min(59, Math.max(0, Number(m[2])))).padStart(2, "0");
+  return { hour, minute };
+}
+
+/** Campo de horário no padrão OptionSelect (modal com hora e minuto). */
+export function TimeField({
+  label,
+  value,
+  onChange,
+  editable = true,
+}: {
+  label: string;
+  value: string;
+  onChange: (hhmm: string) => void;
+  editable?: boolean;
+}) {
+  const { colors } = useTheme();
+  const styles = useUiStyles();
+  const parsed = parseHHmm(value);
+  const safe = `${parsed.hour}:${parsed.minute}`;
+  const [open, setOpen] = useState(false);
+  const [draftHour, setDraftHour] = useState(parsed.hour);
+  const [draftMinute, setDraftMinute] = useState(parsed.minute);
+
+  useEffect(() => {
+    if (!open) return;
+    const next = parseHHmm(value);
+    setDraftHour(next.hour);
+    setDraftMinute(next.minute);
+  }, [open, value]);
+
+  const close = () => setOpen(false);
+  const confirm = () => {
+    onChange(`${draftHour}:${draftMinute}`);
+    setOpen(false);
+  };
+
+  return (
+    <View style={styles.selectWrap}>
+      {label ? (
+        <View style={{ overflow: "visible", paddingVertical: 2 }}>
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
+          </Text>
+        </View>
+      ) : null}
+      <Pressable
+        style={[styles.selectBtn, !editable && { opacity: 0.55 }]}
+        onPress={() => editable && setOpen(true)}
+        disabled={!editable}
+        accessibilityRole="button"
+        accessibilityLabel={label || "Horário"}
+        accessibilityHint="Abrir seletor de horário"
+      >
+        <Clock size={18} color={colors.primary} />
+        <Text style={styles.selectValue}>{safe}</Text>
+        <ChevronDown size={18} color={colors.primary} />
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <View style={styles.selectOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={close}
+            accessibilityLabel="Fechar"
+          />
+          <View style={styles.selectModal}>
+            <Text style={styles.selectModalTitle}>{label || "Horário"}</Text>
+            <Text style={styles.selectModalHint}>Escolha hora e minuto</Text>
+            <View style={styles.timeColumns}>
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeColumnLabel}>Hora</Text>
+                <ScrollView
+                  style={styles.selectList}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
+                  {TIME_HOURS.map((h) => {
+                    const on = h === draftHour;
+                    return (
+                      <Pressable
+                        key={h}
+                        style={[styles.selectRow, on && styles.selectRowOn]}
+                        onPress={() => setDraftHour(h)}
+                      >
+                        <Text style={[styles.selectRowLabel, on && styles.selectRowLabelOn]}>
+                          {h}
+                        </Text>
+                        {on ? <Check size={18} color={colors.primary} strokeWidth={2.6} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+              <View style={styles.timeColumn}>
+                <Text style={styles.timeColumnLabel}>Minuto</Text>
+                <ScrollView
+                  style={styles.selectList}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
+                  {TIME_MINUTES.map((m) => {
+                    const on = m === draftMinute;
+                    return (
+                      <Pressable
+                        key={m}
+                        style={[styles.selectRow, on && styles.selectRowOn]}
+                        onPress={() => setDraftMinute(m)}
+                      >
+                        <Text style={[styles.selectRowLabel, on && styles.selectRowLabelOn]}>
+                          {m}
+                        </Text>
+                        {on ? <Check size={18} color={colors.primary} strokeWidth={2.6} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </View>
+            <Pressable style={styles.selectDone} onPress={confirm}>
+              <Text style={styles.selectDoneText}>Confirmar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }

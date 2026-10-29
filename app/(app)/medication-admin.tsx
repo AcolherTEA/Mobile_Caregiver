@@ -9,8 +9,10 @@ import {
   createAdministration,
   listAdministrations,
   listMedications,
+  updateAdministration,
+  type SaveAdministrationBody,
 } from "../../src/api/medications";
-import type { AdministrationStatus, Medication } from "../../src/api/types";
+import type { Administration, AdministrationStatus, Medication } from "../../src/api/types";
 import {
   Button,
   ErrorText,
@@ -20,8 +22,10 @@ import {
   OptionSelect,
   PageHeading,
   SoftPanel,
+  TimeField,
 } from "../../src/components/ui";
 import { localDate } from "../../src/local/careData";
+import { formatMedicationDose } from "../../src/lib/medicationDose";
 import { syncLocalRemindersFromApi } from "../../src/lib/notifications";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
@@ -68,11 +72,13 @@ export default function MedicationAdminScreen() {
     medicationId,
     medicationTimeId,
     patientId: patientParam,
+    administrationId: administrationIdParam,
   } = useLocalSearchParams<{
     date?: string;
     medicationId?: string;
     medicationTimeId?: string;
     patientId?: string;
+    administrationId?: string;
   }>();
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
@@ -82,6 +88,10 @@ export default function MedicationAdminScreen() {
   }, [patientId, selectedId, setSelected]);
   const queryClient = useQueryClient();
   const date = dateParam || localDate();
+  const editingId =
+    typeof administrationIdParam === "string" && administrationIdParam
+      ? administrationIdParam
+      : null;
 
   const [mode, setMode] = useState<Mode>("prescribed");
   const [selectedKey, setSelectedKey] = useState<string | null>(
@@ -98,6 +108,10 @@ export default function MedicationAdminScreen() {
   const [adhocName, setAdhocName] = useState("");
   const [adhocDose, setAdhocDose] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [hydratedEdit, setHydratedEdit] = useState(false);
+
+  const needsActualDose = mode === "prescribed" && status === "DIFFERENT";
+  const needsGivenTime = mode === "prescribed" && status !== "SKIPPED" && !onTime;
 
   const medsQuery = useQuery({
     queryKey: ["medications", patientId],
@@ -109,6 +123,11 @@ export default function MedicationAdminScreen() {
     queryFn: () => listAdministrations(patientId!, date, date),
     enabled: !!patientId,
   });
+
+  const editingAdmin: Administration | null = useMemo(() => {
+    if (!editingId) return null;
+    return (adminsQuery.data ?? []).find((a) => a.id === editingId) ?? null;
+  }, [adminsQuery.data, editingId]);
 
   const slots: Slot[] = useMemo(() => {
     const active = (medsQuery.data ?? []).filter((m) => m.active !== false);
@@ -164,21 +183,58 @@ export default function MedicationAdminScreen() {
 
   const selected = slots.find((s) => s.key === selectedKey) ?? slots[0] ?? null;
 
+  useEffect(() => {
+    if (!editingAdmin || hydratedEdit) return;
+    if (editingAdmin.status === "ADHOC") {
+      setMode("adhoc");
+      setStatus("ADHOC");
+      setAdhocName(editingAdmin.medicationName ?? "");
+      setAdhocDose(editingAdmin.medicationDose ?? "");
+      setActualDose(editingAdmin.actualDose ?? "");
+    } else {
+      setMode("prescribed");
+      setStatus(editingAdmin.status);
+      const medId = editingAdmin.medicationId;
+      const timeId = editingAdmin.plannedTimeId;
+      if (medId && timeId) setSelectedKey(`${medId}:${timeId}`);
+      else if (medId) setSelectedKey(medId);
+      setActualDose(editingAdmin.actualDose ?? "");
+    }
+    const late = editingAdmin.varianceFlags?.includes("LATE") ?? false;
+    setOnTime(!late);
+    setActualNotes(editingAdmin.actualNotes ?? "");
+    if (editingAdmin.administeredAt) {
+      setGivenTime(
+        new Date(editingAdmin.administeredAt).toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: "America/Fortaleza",
+        }),
+      );
+    }
+    setHydratedEdit(true);
+  }, [editingAdmin, hydratedEdit]);
+
   const alreadyDone = useMemo(() => {
-    if (!selected) return false;
+    if (!selected || editingId) return false;
     return (adminsQuery.data ?? []).some(
       (a) =>
         a.medicationId === selected.medication.id &&
         (selected.timeId ? a.plannedTimeId === selected.timeId : true),
     );
-  }, [adminsQuery.data, selected]);
+  }, [adminsQuery.data, selected, editingId]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!patientId) throw new Error("Sem paciente");
+      let body: SaveAdministrationBody;
       if (mode === "adhoc") {
         if (!adhocName.trim()) throw new Error("Informe o nome da medicação avulsa");
-        return createAdministration(patientId, {
+        if (!givenTime.trim() || !/^\d{2}:\d{2}$/.test(givenTime.trim())) {
+          throw new Error("Informe o horário em que foi dada (HH:MM)");
+        }
+        body = {
           administeredAt: combineDateAndTime(date, givenTime),
           status: "ADHOC",
           medicationName: adhocName.trim(),
@@ -186,28 +242,53 @@ export default function MedicationAdminScreen() {
           actualDose: actualDose.trim() || adhocDose.trim() || null,
           actualNotes: actualNotes.trim() || null,
           varianceFlags: onTime ? ["ON_TIME"] : ["LATE"],
-        });
-      }
-      if (!selected) throw new Error("Escolha uma medicação prescrita");
-      const flags: string[] = [];
-      if (status === "DIFFERENT") flags.push("OFF_PRESCRIPTION");
-      if (status !== "SKIPPED") flags.push(onTime ? "ON_TIME" : "LATE");
-      if (actualDose.trim() && actualDose.trim() !== (selected.medication.dose ?? "").trim()) {
-        flags.push("DOSE");
-      }
-      return createAdministration(patientId, {
-        medicationId: selected.medication.id,
-        plannedTimeId: selected.timeId ?? null,
-        plannedAt: selected.plannedAtIso,
-        administeredAt:
+        };
+      } else {
+        if (!selected) throw new Error("Escolha uma medicação prescrita");
+        if (status === "DIFFERENT" && !actualDose.trim()) {
+          throw new Error("Informe a dose que foi realmente administrada");
+        }
+        if (status !== "SKIPPED" && !onTime) {
+          if (!givenTime.trim() || !/^\d{2}:\d{2}$/.test(givenTime.trim())) {
+            throw new Error("Informe o horário em que a dose foi dada (HH:MM)");
+          }
+        }
+        const administeredAt =
           status === "SKIPPED"
             ? selected.plannedAtIso
-            : combineDateAndTime(date, givenTime),
-        status,
-        actualDose: status === "SKIPPED" ? null : actualDose.trim() || selected.medication.dose || null,
-        actualNotes: actualNotes.trim() || null,
-        varianceFlags: flags,
-      });
+            : onTime
+              ? selected.plannedAtIso
+              : combineDateAndTime(date, givenTime);
+        const resolvedDose =
+          status === "SKIPPED"
+            ? null
+            : status === "DIFFERENT"
+              ? actualDose.trim()
+              : selected.medication.dose || null;
+        const flags: string[] = [];
+        if (status === "DIFFERENT") {
+          flags.push("OFF_PRESCRIPTION");
+          if (
+            actualDose.trim() &&
+            actualDose.trim() !== (selected.medication.dose ?? "").trim()
+          ) {
+            flags.push("DOSE");
+          }
+        }
+        if (status !== "SKIPPED") flags.push(onTime ? "ON_TIME" : "LATE");
+        body = {
+          medicationId: selected.medication.id,
+          plannedTimeId: selected.timeId ?? null,
+          plannedAt: selected.plannedAtIso,
+          administeredAt,
+          status,
+          actualDose: resolvedDose,
+          actualNotes: actualNotes.trim() || null,
+          varianceFlags: flags,
+        };
+      }
+      if (editingId) return updateAdministration(patientId, editingId, body);
+      return createAdministration(patientId, body);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["administrations", patientId] });
@@ -235,10 +316,14 @@ export default function MedicationAdminScreen() {
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <PageHeading
-          title="Registrar medicação"
+          title={editingId ? "Corrigir administração" : "Registrar medicação"}
           subtitle={`Dia ${date.split("-").reverse().join("/")} · prescrita ou avulsa`}
           onBack={() => router.back()}
         />
+
+        {editingId ? (
+          <Muted>Você está editando um registro de hoje. Salve para corrigir o erro.</Muted>
+        ) : null}
 
         <OptionSelect
           label="Tipo de registro"
@@ -248,6 +333,7 @@ export default function MedicationAdminScreen() {
             { value: "adhoc", label: "Medicação avulsa" },
           ]}
           onChange={(next) => {
+            if (editingId) return;
             setMode(next);
             setStatus(next === "adhoc" ? "ADHOC" : "AS_PLANNED");
           }}
@@ -260,9 +346,14 @@ export default function MedicationAdminScreen() {
             {!slots.length ? (
               <SoftPanel>
                 <Text style={styles.hint}>
-                  Nenhuma medicação prescrita ativa. Cadastre em Lembretes ou registre uma avulsa.
+                  Nenhuma medicação prescrita ativa. O médico cadastra as prescritas; você pode
+                  registrar uma avulsa.
                 </Text>
-                <Button label="Abrir lembretes" secondary onPress={() => router.push("/(app)/reminders")} />
+                <Button
+                  label="Ver doses de hoje"
+                  secondary
+                  onPress={() => router.push("/(app)/medications-today")}
+                />
               </SoftPanel>
             ) : (
               <OptionSelect
@@ -279,54 +370,83 @@ export default function MedicationAdminScreen() {
                     value: slot.key,
                     label: `${slot.medication.name} · ${slot.timeLabel}`,
                     hint: [
-                      slot.medication.dose,
+                      formatMedicationDose(slot.medication.dose, slot.medication.doseUnit),
                       done ? "já registrada" : null,
                     ]
                       .filter(Boolean)
                       .join(" · "),
                   };
                 })}
-                onChange={setSelectedKey}
+                onChange={(key) => {
+                  if (editingId) return;
+                  setSelectedKey(key);
+                }}
               />
             )}
 
             {selected ? (
               <SoftPanel style={{ gap: 10, marginTop: 4 }}>
+                <Muted>
+                  Prescrito:{" "}
+                  {formatMedicationDose(selected.medication.dose, selected.medication.doseUnit) ||
+                    "dose não informada"}{" "}
+                  · horário {selected.timeLabel}
+                </Muted>
                 <OptionSelect
                   label="Como foi esta administração?"
                   value={status === "ADHOC" ? "AS_PLANNED" : status}
                   options={[
                     { value: "AS_PLANNED", label: "Deu conforme a prescrição" },
-                    { value: "DIFFERENT", label: "Não seguiu a prescrição" },
+                    { value: "DIFFERENT", label: "Dose diferente / não seguiu" },
                     { value: "SKIPPED", label: "Pulou / não administrado" },
                   ]}
-                  onChange={(v) => setStatus(v)}
+                  onChange={(v) => {
+                    setStatus(v);
+                    if (v === "DIFFERENT" && !actualDose.trim()) {
+                      setActualDose(selected.medication.dose ?? "");
+                    }
+                    if (v === "AS_PLANNED") setActualDose("");
+                  }}
                 />
 
                 {status !== "SKIPPED" ? (
-                  <>
-                    <Field
-                      label="Quanto foi administrado"
-                      value={actualDose}
-                      onChangeText={setActualDose}
-                      placeholder={selected.medication.dose ?? "Dose"}
-                    />
-                    <Field
-                      label="Horário em que foi dada (HH:MM)"
-                      value={givenTime}
-                      onChangeText={setGivenTime}
-                      placeholder="14:30"
-                    />
-                    <OptionSelect
-                      label="Pontualidade"
-                      value={onTime ? "on" : "late"}
-                      options={[
-                        { value: "on", label: "Na hora certa" },
-                        { value: "late", label: "Fora do horário previsto" },
-                      ]}
-                      onChange={(v) => setOnTime(v === "on")}
-                    />
-                  </>
+                  <OptionSelect
+                    label="Pontualidade"
+                    value={onTime ? "on" : "late"}
+                    options={[
+                      { value: "on", label: "Na hora certa" },
+                      { value: "late", label: "Fora do horário previsto" },
+                    ]}
+                    onChange={(v) => setOnTime(v === "on")}
+                  />
+                ) : null}
+
+                {needsActualDose ? (
+                  <Field
+                    label="Dose que foi dada"
+                    value={actualDose}
+                    onChangeText={setActualDose}
+                    placeholder={
+                      formatMedicationDose(
+                        selected.medication.dose,
+                        selected.medication.doseUnit,
+                      ) || "Ex.: 2 gotas"
+                    }
+                  />
+                ) : null}
+
+                {needsGivenTime ? (
+                  <TimeField
+                    label="Horário em que foi dada"
+                    value={givenTime}
+                    onChange={setGivenTime}
+                  />
+                ) : null}
+
+                {status === "AS_PLANNED" && onTime ? (
+                  <Muted>
+                    Sem campos extras: vamos registrar a dose prescrita no horário previsto.
+                  </Muted>
                 ) : null}
 
                 <Field
@@ -366,11 +486,10 @@ export default function MedicationAdminScreen() {
               onChangeText={setActualDose}
               placeholder="Se diferente da dose acima"
             />
-            <Field
-              label="Horário (HH:MM)"
+            <TimeField
+              label="Horário"
               value={givenTime}
-              onChangeText={setGivenTime}
-              placeholder="14:30"
+              onChange={setGivenTime}
             />
             <OptionSelect
               label="Pontualidade"
@@ -400,30 +519,53 @@ export default function MedicationAdminScreen() {
           </SoftPanel>
         )}
 
-        {(adminsQuery.data ?? []).length ? (
+        {!editingId && (adminsQuery.data ?? []).length ? (
           <View style={{ marginTop: 8, gap: 8 }}>
             <Text style={styles.blockTitle}>Já registrado neste dia</Text>
             {(adminsQuery.data ?? []).map((a) => (
               <View key={a.id} style={styles.doneRow}>
-                <Text style={styles.slotTitle}>{a.medicationName ?? "Medicação"}</Text>
-                <Text style={styles.slotSub}>
-                  {statusLabel(a.status)}
-                  {a.actualDose ? ` · ${a.actualDose}` : ""}
-                  {" · "}
-                  {a.administeredAt
-                    ? new Date(a.administeredAt).toLocaleTimeString("pt-BR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                    : ""}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.slotTitle}>{a.medicationName ?? "Medicação"}</Text>
+                  <Text style={styles.slotSub}>
+                    {statusLabel(a.status)}
+                    {a.actualDose ? ` · ${a.actualDose}` : ""}
+                    {" · "}
+                    {a.administeredAt
+                      ? new Date(a.administeredAt).toLocaleTimeString("pt-BR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : ""}
+                  </Text>
+                </View>
+                <Button
+                  label="Corrigir"
+                  secondary
+                  onPress={() =>
+                    router.push({
+                      pathname: "/(app)/medication-admin",
+                      params: {
+                        administrationId: a.id,
+                        date,
+                        ...(a.medicationId ? { medicationId: a.medicationId } : {}),
+                        ...(a.plannedTimeId ? { medicationTimeId: a.plannedTimeId } : {}),
+                      },
+                    })
+                  }
+                />
               </View>
             ))}
           </View>
         ) : null}
 
         <Button
-          label={saveMutation.isPending ? "Salvando…" : "Salvar administração"}
+          label={
+            saveMutation.isPending
+              ? "Salvando…"
+              : editingId
+                ? "Salvar correção"
+                : "Salvar administração"
+          }
           onPress={() => {
             if (mode === "prescribed" && alreadyDone) {
               setError("Já existe registro para este horário hoje.");
@@ -455,6 +597,9 @@ function makeStyles(c: ThemeColors) {
   slotTitle: { fontSize: 13, fontWeight: "700", color: c.textStrong },
   slotSub: { fontSize: 11, color: c.muted, marginTop: 3 },
   doneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     borderWidth: 1,
     borderColor: c.line,
     borderRadius: 12,

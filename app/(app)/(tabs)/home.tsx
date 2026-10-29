@@ -23,6 +23,7 @@ import { Logo } from "../../../src/components/Logo";
 import { ScoreRing } from "../../../src/components/ScoreRing";
 import { Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
+import { formatMedicationDose } from "../../../src/lib/medicationDose";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
@@ -328,11 +329,11 @@ export default function HomeScreen() {
         <View style={styles.grid}>
           <HomeTile
             styles={styles}
-            title="Lembretes"
+            title="Medicações"
             badge={activeMeds.length || undefined}
             icon={<Pill size={20} color={accent} />}
             colors={colors}
-            onPress={() => router.push("/(app)/reminders")}
+            onPress={() => router.push("/(app)/medications-today")}
           />
           <HomeTile
             styles={styles}
@@ -373,12 +374,14 @@ export default function HomeScreen() {
         {firstMed ? (
           <Pressable
             style={styles.medMini}
-            onPress={() => router.push("/(app)/medication-admin")}
+            onPress={() => router.push("/(app)/medications-today")}
           >
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={styles.medName}>
                 {firstMed.name}
-                {firstMed.dose ? ` · ${firstMed.dose}` : ""}
+                {formatMedicationDose(firstMed.dose, firstMed.doseUnit)
+                  ? ` · ${formatMedicationDose(firstMed.dose, firstMed.doseUnit)}`
+                  : ""}
               </Text>
             </View>
             <View style={[styles.medDone, medGivenToday && { backgroundColor: colors.success }]}>

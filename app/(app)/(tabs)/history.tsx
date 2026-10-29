@@ -93,6 +93,28 @@ function formatSavedAt(iso?: string | null) {
   }
 }
 
+function coversDate(periodStart: string, periodEnd: string, focus: string) {
+  return periodStart <= focus && periodEnd >= focus;
+}
+
+function fortalezaDateKey(iso: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(iso));
+}
+
+function formatFocusLabel(iso: string) {
+  const d = parseIso(iso);
+  return d.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+
 export default function HistoryScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -196,22 +218,24 @@ export default function HistoryScreen() {
   const historyRows = useMemo(() => {
     const source =
       tab === "meds" ? (medsHistoryQuery.data?.items ?? []) : (historyQuery.data?.items ?? []);
-    const all = source.map((i) => {
-      const kind = fillKind(i.fillStatus, i.late);
-      return {
-        id: i.cycleId,
-        title: i.outcomeName,
-        outcomeCode: i.outcomeCode,
-        uiColor: i.uiColor,
-        period: formatPeriod(i.periodStart, i.periodEnd),
-        periodStart: i.periodStart,
-        cadence: cadenceLabel(i.cadence),
-        kind,
-        late: i.late,
-        statusLabel: fillStyles[kind].label,
-        savedAt: formatSavedAt(i.savedAt),
-      };
-    });
+    const all = source
+      .filter((i) => coversDate(i.periodStart, i.periodEnd, focusDate))
+      .map((i) => {
+        const kind = fillKind(i.fillStatus, i.late);
+        return {
+          id: i.cycleId,
+          title: i.outcomeName,
+          outcomeCode: i.outcomeCode,
+          uiColor: i.uiColor,
+          period: formatPeriod(i.periodStart, i.periodEnd),
+          periodStart: i.periodStart,
+          cadence: cadenceLabel(i.cadence),
+          kind,
+          late: i.late,
+          statusLabel: fillStyles[kind].label,
+          savedAt: formatSavedAt(i.savedAt),
+        };
+      });
     const needle = q.trim().toLowerCase();
     if (!needle) return all;
     return all.filter(
@@ -222,7 +246,16 @@ export default function HistoryScreen() {
         r.period.includes(needle) ||
         r.outcomeCode.toLowerCase().includes(needle),
     );
-  }, [historyQuery.data, medsHistoryQuery.data, q, tab, fillStyles]);
+  }, [historyQuery.data, medsHistoryQuery.data, q, tab, fillStyles, focusDate]);
+
+  const dayAdmins = useMemo(() => {
+    return (adminsQuery.data ?? []).filter((a) => {
+      const when = a.administeredAt || a.plannedAt;
+      return when ? fortalezaDateKey(when) === focusDate : false;
+    });
+  }, [adminsQuery.data, focusDate]);
+
+  const focusIsToday = focusDate === today;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -267,10 +300,33 @@ export default function HistoryScreen() {
               />
             </View>
 
+            <View style={styles.dayFilterRow}>
+              <Text style={styles.dayFilterText}>
+                {focusIsToday
+                  ? "Registros de hoje"
+                  : `Registros de ${formatFocusLabel(focusDate)}`}
+              </Text>
+              {!focusIsToday ? (
+                <Pressable
+                  onPress={() => {
+                    setFocusDate(today);
+                    setCursor({
+                      year: todayDate.getFullYear(),
+                      month: todayDate.getMonth(),
+                    });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Voltar para hoje"
+                >
+                  <Text style={styles.dayFilterAction}>Hoje</Text>
+                </Pressable>
+              ) : null}
+            </View>
+
             {tab === "meds" ? (
               <Pressable
                 style={styles.medCta}
-                onPress={() => router.push({ pathname: "/(app)/medication-admin" })}
+                onPress={() => router.push({ pathname: "/(app)/medications-today" })}
               >
                 <Pill size={18} color={colors.primary} />
                 <Text style={styles.medCtaText}>Registrar medicação prescrita ou avulsa</Text>
@@ -302,7 +358,7 @@ export default function HistoryScreen() {
             ))}
 
             {tab === "meds"
-              ? (adminsQuery.data ?? []).map((a) => (
+              ? dayAdmins.map((a) => (
                   <View key={a.id} style={styles.card}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.cardTitle}>{a.medicationName ?? a.medicationId}</Text>
@@ -331,15 +387,17 @@ export default function HistoryScreen() {
               <Text style={styles.empty}>
                 Não foi possível carregar o histórico. Confira se o servidor está atualizado.
               </Text>
-            ) : !historyRows.length && !(tab === "meds" && adminsQuery.data?.length) ? (
+            ) : !historyRows.length && !(tab === "meds" && dayAdmins.length) ? (
               <Text style={styles.empty}>
                 {tab === "geral"
-                  ? "Ainda não há registros salvos neste período."
+                  ? focusIsToday
+                    ? "Ainda não há registros salvos hoje."
+                    : "Nenhum registro neste dia."
                   : tab === "crises"
-                    ? "Nenhuma crise registrada ainda."
+                    ? "Nenhuma crise registrada neste dia."
                     : tab === "intercorrencias"
-                      ? "Nenhuma intercorrência registrada ainda."
-                      : "Nenhuma medicação registrada ainda."}
+                      ? "Nenhuma intercorrência registrada neste dia."
+                      : "Nenhuma medicação registrada neste dia."}
               </Text>
             ) : null}
           </>
@@ -432,6 +490,7 @@ export default function HistoryScreen() {
                 const disabled = beforeSince || afterToday;
                 const day = byDate.get(cell.iso);
                 const selected = cell.iso === focusDate;
+                const isTodayCell = cell.iso === today;
                 const statusColor = disabled ? null : dayStatusDot(day, colors);
                 return (
                   <Pressable
@@ -441,7 +500,8 @@ export default function HistoryScreen() {
                       styles.dayCell,
                       styles.dayBtn,
                       disabled && styles.dayBtnDisabled,
-                      (cell.iso === today || selected) && styles.dayToday,
+                      isTodayCell && !selected && styles.dayToday,
+                      selected && styles.daySelected,
                     ]}
                     onPress={() => {
                       setFocusDate(cell.iso!);
@@ -560,8 +620,25 @@ function makeStyles(c: ThemeColors) {
     backgroundColor: c.soft,
     borderColor: "transparent",
   },
-  dayToday: { borderWidth: 2, borderColor: c.primary },
+  dayToday: { borderWidth: 1.5, borderColor: c.primary },
+  daySelected: { borderWidth: 2, borderColor: c.textStrong, backgroundColor: c.primarySoft },
   dayNum: { fontSize: 13, fontWeight: "700" },
+  dayFilterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 10,
+    marginTop: 4,
+  },
+  dayFilterText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "600",
+    color: c.textStrong,
+    textTransform: "capitalize",
+  },
+  dayFilterAction: { fontSize: 13, fontWeight: "700", color: c.primary },
   statusMark: {
     position: "absolute",
     top: 5,

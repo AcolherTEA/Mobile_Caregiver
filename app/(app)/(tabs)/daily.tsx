@@ -175,7 +175,7 @@ export default function DailyScreen() {
         <View style={styles.grid}>
           <Pressable
             style={({ pressed }) => [styles.tile, pressed && { opacity: 0.88 }]}
-            onPress={() => router.push("/(app)/medication-admin")}
+            onPress={() => router.push("/(app)/medications-today")}
             accessibilityRole="button"
             accessibilityLabel="Medicações prescritas"
           >
