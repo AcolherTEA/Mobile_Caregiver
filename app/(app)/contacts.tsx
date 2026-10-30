@@ -12,11 +12,11 @@ import {
   updateCareContact,
   type CareContact,
 } from "../../src/api/careNetwork";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
-  ErrorText,
   Field,
-  Loading,
   OptionSelect,
   PageHeading,
   PhoneField,
@@ -32,6 +32,7 @@ export default function ContactsScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const { context } = useLocalSearchParams<{ context?: string }>();
+  const toast = useToast();
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -40,7 +41,6 @@ export default function ContactsScreen() {
   const [email, setEmail] = useState("");
   const [notifyOnCrisis, setNotifyOnCrisis] = useState(true);
   const [editing, setEditing] = useState<CareContact | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const contactsQuery = useQuery({
     queryKey: ["care-contacts", patientId],
@@ -66,14 +66,18 @@ export default function ContactsScreen() {
     onSuccess: async () => {
       resetForm();
       await invalidate();
+      toast.success("Contato salvo.");
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => deleteCareContact(patientId!, id),
-    onSuccess: invalidate,
-    onError: (err) => setError(authErrorMessage(err)),
+    onSuccess: () => {
+      invalidate();
+      toast.success("Contato removido.");
+    },
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const resetForm = () => {
@@ -83,7 +87,6 @@ export default function ContactsScreen() {
     setPhone("");
     setEmail("");
     setNotifyOnCrisis(true);
-    setError(null);
   };
 
   const startEdit = (c: CareContact) => {
@@ -103,7 +106,15 @@ export default function ContactsScreen() {
       </SafeAreaView>
     );
   }
-  if (contactsQuery.isLoading) return <Loading />;
+  if (contactsQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="list"
+        title="Rede de cuidado"
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -117,8 +128,6 @@ export default function ContactsScreen() {
           }
           onBack={() => router.back()}
         />
-        <ErrorText>{error}</ErrorText>
-
         {(contactsQuery.data ?? []).map((c) => (
           <View key={c.id} style={styles.card}>
             <View style={[styles.avatar, { backgroundColor: softTone.primary.bg }]}>

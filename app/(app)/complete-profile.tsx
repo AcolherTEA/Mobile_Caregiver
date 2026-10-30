@@ -22,13 +22,13 @@ import {
   CLINICAL_CATEGORY_ORDER,
 } from "../../src/clinicalLabels";
 import { LaudoManager, uploadPendingLaudo } from "../../src/components/LaudoManager";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
   DateField,
-  ErrorText,
   Field,
   KeyboardForm,
-  Loading,
   MunicipalityFields,
   Muted,
   OptionSelect,
@@ -71,6 +71,7 @@ export default function CompleteProfileScreen() {
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
   const patientId = paramId || selectedId;
+  const toast = useToast();
   const queryClient = useQueryClient();
 
   const [fullName, setFullName] = useState("");
@@ -96,7 +97,6 @@ export default function CompleteProfileScreen() {
   const [allergySubstance, setAllergySubstance] = useState("");
   const [allergyType, setAllergyType] = useState<AllergyType>("FOOD");
   const [pendingLaudo, setPendingLaudo] = useState<LaudoFile | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const patientQuery = useQuery({
     queryKey: ["patient", patientId],
@@ -276,7 +276,7 @@ export default function CompleteProfileScreen() {
           setPendingLaudo(null);
           await queryClient.invalidateQueries({ queryKey: ["attachments", patient.id] });
         } catch (err) {
-          setError(
+          toast.error(
             `Cadastro salvo, mas o laudo não foi enviado: ${authErrorMessage(err)}. Anexe novamente na ficha.`,
           );
           router.replace({
@@ -287,13 +287,14 @@ export default function CompleteProfileScreen() {
         }
       }
 
-      if (next === "tracking" || patient.profileStatus === "COMPLETE") {
-        router.replace("/(app)/tracking");
+      toast.success("Cadastro salvo.");
+      if (next === "tracking") {
+        router.replace({ pathname: "/(app)/tracking", params: { next: "tracking" } });
         return;
       }
       router.replace("/(app)/(tabs)/home");
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   if (!patientId) {
@@ -304,7 +305,22 @@ export default function CompleteProfileScreen() {
       </View>
     );
   }
-  if (patientQuery.isLoading || catalogQuery.isLoading) return <Loading />;
+  if (patientQuery.isLoading || catalogQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="form"
+        title="Completar cadastro"
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else
+            router.replace({
+              pathname: "/(app)/child-profile",
+              params: { patientId: patientId! },
+            });
+        }}
+      />
+    );
+  }
 
   const locked = new Set(patientQuery.data?.lockedFields ?? []);
   const missing = new Set(patientQuery.data?.missingFields ?? []);
@@ -332,8 +348,6 @@ export default function CompleteProfileScreen() {
             });
         }}
       />
-      <ErrorText>{error}</ErrorText>
-
       <Field label="Nome" value={fullName} onChangeText={setFullName} editable={!lock("fullName")} />
       <DateField
         label="Nascimento"
@@ -545,10 +559,7 @@ export default function CompleteProfileScreen() {
       <View style={{ marginTop: 20, marginBottom: 32 }}>
         <Button
           label={saveMutation.isPending ? "Salvando…" : "Salvar e concluir"}
-          onPress={() => {
-            setError(null);
-            saveMutation.mutate();
-          }}
+          onPress={() => saveMutation.mutate()}
           disabled={saveMutation.isPending}
         />
       </View>

@@ -6,7 +6,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard } from "../../src/api/diary";
+import { pageContent } from "../../src/api/pagination";
 import { listAdministrations } from "../../src/api/medications";
+import { PageSkeleton } from "../../src/components/Skeleton";
 import { Button, PageHeading, SoftPanel } from "../../src/components/ui";
 import { localDate } from "../../src/local/careData";
 import {
@@ -67,6 +69,19 @@ export default function DayScreen() {
   const pending = items.filter((i) => i.fillStatus !== "COMPLETE");
   const lateCount = items.filter((i) => i.late).length;
 
+  if (diaryQuery.isLoading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <PageHeading
+          title={isToday ? "Resumo de hoje" : "Histórico do dia"}
+          subtitle={formatDayTitle(date).replace(/^./, (c) => c.toUpperCase())}
+          onBack={() => router.back()}
+        />
+        <PageSkeleton variant="diary" />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <PageHeading
@@ -118,13 +133,12 @@ export default function DayScreen() {
           );
         })}
 
-        {diaryQuery.isLoading ? <Text style={styles.empty}>Carregando…</Text> : null}
         {diaryQuery.isError ? (
           <Text style={styles.empty}>Não foi possível carregar o diário deste dia.</Text>
         ) : null}
 
         <Text style={styles.section}>Medicações deste dia</Text>
-        {(adminsQuery.data ?? []).map((a) => (
+        {pageContent(adminsQuery.data).map((a) => (
           <View key={a.id} style={styles.card}>
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>{a.medicationName ?? "Medicação"}</Text>
@@ -148,7 +162,7 @@ export default function DayScreen() {
             </View>
           </View>
         ))}
-        {!adminsQuery.data?.length ? (
+        {!pageContent(adminsQuery.data).length ? (
           <Text style={styles.emptySmall}>Nenhuma dose registrada neste dia.</Text>
         ) : null}
 

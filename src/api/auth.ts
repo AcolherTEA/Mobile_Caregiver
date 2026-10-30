@@ -2,6 +2,7 @@ import { apiFetch, ApiError } from "./client";
 import type {
   AuthTokensResponse,
   LegalTermVersionResponse,
+  MessageResponse,
   RequiredTermsResponse,
 } from "./types";
 
@@ -18,6 +19,45 @@ export async function login(email: string, password: string): Promise<AuthTokens
   return apiFetch<AuthTokensResponse>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: email.trim(), password }),
+  });
+}
+
+export function forgotPassword(email: string) {
+  return apiFetch<MessageResponse>("/api/v1/auth/forgot-password", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
+  });
+}
+
+export function verifyResetCode(email: string, code: string) {
+  return apiFetch<MessageResponse>("/api/v1/auth/verify-reset-code", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase(), code }),
+  });
+}
+
+export function resetPassword(email: string, code: string, newPassword: string) {
+  return apiFetch<MessageResponse>("/api/v1/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+      code,
+      newPassword,
+    }),
+  });
+}
+
+export function verifyEmail(email: string, code: string) {
+  return apiFetch<AuthTokensResponse>("/api/v1/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase(), code }),
+  });
+}
+
+export function resendVerification(email: string) {
+  return apiFetch<MessageResponse>("/api/v1/auth/resend-verification", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim().toLowerCase() }),
   });
 }
 
@@ -124,6 +164,10 @@ export function authErrorMessage(error: unknown): string {
       CONSENT_REQUIRED_ON_REGISTER: "Aceite o termo de privacidade (LGPD) para criar a conta.",
       CLIENT_ACCOUNT_MISMATCH: "Esta conta não é de cuidador.",
       RATE_LIMITED: "Muitas tentativas. Aguarde e tente de novo.",
+      INVALID_RESET_CODE: "Código inválido ou expirado. Solicite um novo.",
+      INVALID_VERIFICATION_CODE: "Código inválido ou expirado. Solicite um novo.",
+      EMAIL_NOT_VERIFIED:
+        "Confirme seu e-mail com o código que enviamos antes de entrar.",
       ACCOUNT_NOT_REGISTERED: "Não há conta com este Google. Cadastre-se com CPF primeiro.",
       INVALID_GOOGLE_TICKET: "O login com Google expirou. Tente de novo.",
       GOOGLE_NOT_CONFIGURED: "Login com Google ainda não configurado no servidor.",
@@ -132,6 +176,7 @@ export function authErrorMessage(error: unknown): string {
       PROFILE_INCOMPLETE: "Preencha município e contato de emergência para concluir o cadastro.",
     };
     if (map[code]) return map[code];
+    if (error.status === 429) return map.RATE_LIMITED;
     if (error.message?.includes("not configured") || error.data.error?.includes("not configured")) {
       return map.GOOGLE_NOT_CONFIGURED;
     }
@@ -145,4 +190,12 @@ export function authErrorMessage(error: unknown): string {
 
 export function isConsentRequired(error: unknown): error is ApiError {
   return error instanceof ApiError && error.data.code === "CONSENT_REQUIRED";
+}
+
+export function isEmailNotVerified(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.data.code === "EMAIL_NOT_VERIFIED";
+}
+
+export function isEmailVerificationRequired(data: AuthTokensResponse): boolean {
+  return data.emailVerificationRequired === true;
 }

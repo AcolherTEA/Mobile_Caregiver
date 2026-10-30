@@ -3,15 +3,20 @@ import { useEffect, useState, useMemo } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { authErrorMessage, fetchRequiredTerms, registerCaregiver } from "../../src/api/auth";
+import {
+  authErrorMessage,
+  fetchRequiredTerms,
+  isEmailVerificationRequired,
+  registerCaregiver,
+} from "../../src/api/auth";
 import { acceptCaregiverInvite } from "../../src/api/patients";
 import type { LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsAcceptance } from "../../src/components/TermsAcceptance";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
-  ErrorText,
   Field,
   KeyboardForm,
   Muted,
@@ -39,6 +44,7 @@ export default function SignupScreen() {
     registrationInviteToken?: string;
     email?: string;
   }>();
+  const toast = useToast();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [fullName, setFullName] = useState("");
   const [cpf, setCpf] = useState("");
@@ -49,7 +55,6 @@ export default function SignupScreen() {
   const [terms, setTerms] = useState<LegalTermVersionResponse[]>([]);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const registrationInviteToken =
     typeof params.registrationInviteToken === "string" ? params.registrationInviteToken : "";
@@ -60,7 +65,7 @@ export default function SignupScreen() {
       .then(setTerms)
       .catch(() => {
         setTerms([]);
-        setError("Não foi possível carregar os termos. Verifique a conexão e tente de novo.");
+        toast.error("Não foi possível carregar os termos. Verifique a conexão e tente de novo.");
       });
   }, []);
 
@@ -89,34 +94,43 @@ export default function SignupScreen() {
 
   const onSubmit = async () => {
     if (!accepted && terms.length > 0) {
-      setError("Aceite o termo de privacidade para criar a conta.");
+      toast.error("Aceite o termo de privacidade para criar a conta.");
       return;
     }
     if (password.length < 8) {
-      setError("A senha deve ter pelo menos 8 caracteres.");
+      toast.error("A senha deve ter pelo menos 8 caracteres.");
       return;
     }
     if (password !== passwordConfirm) {
-      setError("As senhas não coincidem. Digite a mesma senha nos dois campos.");
+      toast.error("As senhas não coincidem. Digite a mesma senha nos dois campos.");
       return;
     }
     setBusy(true);
-    setError(null);
     try {
       const acceptances = Object.fromEntries(terms.map((t) => [t.termCode, true]));
-      await finishSession(
-        await registerCaregiver({
-          fullName,
-          cpf,
-          email,
-          password,
-          phone: phone || undefined,
-          termAcceptances: acceptances,
-          registrationInviteToken: registrationInviteToken || undefined,
-        }),
-      );
+      const response = await registerCaregiver({
+        fullName,
+        cpf,
+        email,
+        password,
+        phone: phone || undefined,
+        termAcceptances: acceptances,
+        registrationInviteToken: registrationInviteToken || undefined,
+      });
+      if (isEmailVerificationRequired(response)) {
+        const verifiedEmail = response.user?.email?.trim().toLowerCase() || email.trim().toLowerCase();
+        router.replace({
+          pathname: "/(auth)/verify-email",
+          params: {
+            email: verifiedEmail,
+            ...(patientInviteToken ? { inviteToken: patientInviteToken } : {}),
+          },
+        });
+        return;
+      }
+      await finishSession(response);
     } catch (err) {
-      setError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -189,7 +203,6 @@ export default function SignupScreen() {
           onToggle={() => setAccepted((v) => !v)}
         />
 
-        <ErrorText>{error}</ErrorText>
         <View style={{ marginTop: 20 }}>
           <Button label={busy ? "Aguarde…" : "Criar conta"} onPress={onSubmit} disabled={busy} />
         </View>

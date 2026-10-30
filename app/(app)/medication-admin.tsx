@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
+import { pageContent } from "../../src/api/pagination";
 import {
   createAdministration,
   listAdministrations,
@@ -13,11 +14,11 @@ import {
   type SaveAdministrationBody,
 } from "../../src/api/medications";
 import type { Administration, AdministrationStatus, Medication } from "../../src/api/types";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
-  ErrorText,
   Field,
-  Loading,
   Muted,
   OptionSelect,
   PageHeading,
@@ -107,8 +108,8 @@ export default function MedicationAdminScreen() {
   const [onTime, setOnTime] = useState(true);
   const [adhocName, setAdhocName] = useState("");
   const [adhocDose, setAdhocDose] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [hydratedEdit, setHydratedEdit] = useState(false);
+  const toast = useToast();
 
   const needsActualDose = mode === "prescribed" && status === "DIFFERENT";
   const needsGivenTime = mode === "prescribed" && status !== "SKIPPED" && !onTime;
@@ -126,7 +127,7 @@ export default function MedicationAdminScreen() {
 
   const editingAdmin: Administration | null = useMemo(() => {
     if (!editingId) return null;
-    return (adminsQuery.data ?? []).find((a) => a.id === editingId) ?? null;
+    return pageContent(adminsQuery.data).find((a) => a.id === editingId) ?? null;
   }, [adminsQuery.data, editingId]);
 
   const slots: Slot[] = useMemo(() => {
@@ -218,7 +219,7 @@ export default function MedicationAdminScreen() {
 
   const alreadyDone = useMemo(() => {
     if (!selected || editingId) return false;
-    return (adminsQuery.data ?? []).some(
+    return pageContent(adminsQuery.data).some(
       (a) =>
         a.medicationId === selected.medication.id &&
         (selected.timeId ? a.plannedTimeId === selected.timeId : true),
@@ -293,14 +294,15 @@ export default function MedicationAdminScreen() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["administrations", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["week-summary", patientId] });
+      await queryClient.invalidateQueries({ queryKey: ["diary-calendar", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["diary-history", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["medications", patientId] });
       void syncLocalRemindersFromApi();
-      setError(null);
+      toast.success("Administração registrada.");
       if (router.canGoBack()) router.back();
       else router.replace("/(app)/(tabs)/history");
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   if (!patientId) {
@@ -310,7 +312,15 @@ export default function MedicationAdminScreen() {
       </SafeAreaView>
     );
   }
-  if (medsQuery.isLoading) return <Loading />;
+  if (medsQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="form"
+        title={editingId ? "Corrigir administração" : "Registrar medicação"}
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -339,8 +349,6 @@ export default function MedicationAdminScreen() {
           }}
         />
 
-        <ErrorText>{error}</ErrorText>
-
         {mode === "prescribed" ? (
           <>
             {!slots.length ? (
@@ -361,7 +369,7 @@ export default function MedicationAdminScreen() {
                 placeholder="Escolher medicação…"
                 value={selected?.key}
                 options={slots.map((slot) => {
-                  const done = (adminsQuery.data ?? []).some(
+                  const done = pageContent(adminsQuery.data).some(
                     (a) =>
                       a.medicationId === slot.medication.id &&
                       (slot.timeId ? a.plannedTimeId === slot.timeId : true),
@@ -519,10 +527,10 @@ export default function MedicationAdminScreen() {
           </SoftPanel>
         )}
 
-        {!editingId && (adminsQuery.data ?? []).length ? (
+        {!editingId && pageContent(adminsQuery.data).length ? (
           <View style={{ marginTop: 8, gap: 8 }}>
             <Text style={styles.blockTitle}>Já registrado neste dia</Text>
-            {(adminsQuery.data ?? []).map((a) => (
+            {pageContent(adminsQuery.data).map((a) => (
               <View key={a.id} style={styles.doneRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.slotTitle}>{a.medicationName ?? "Medicação"}</Text>
@@ -568,7 +576,7 @@ export default function MedicationAdminScreen() {
           }
           onPress={() => {
             if (mode === "prescribed" && alreadyDone) {
-              setError("Já existe registro para este horário hoje.");
+              toast.error("Já existe registro para este horário hoje.");
               return;
             }
             saveMutation.mutate();

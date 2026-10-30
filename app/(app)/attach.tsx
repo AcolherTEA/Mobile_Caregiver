@@ -7,7 +7,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { deleteAttachment, listAttachments, uploadAttachment } from "../../src/api/attachments";
-import { Button, ErrorText, Loading, PageHeading } from "../../src/components/ui";
+import { useToast } from "../../src/components/Toast";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { Button, ErrorText, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -16,6 +18,7 @@ export default function AttachScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
+  const toast = useToast();
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
 
@@ -44,15 +47,19 @@ export default function AttachScreen() {
         patientId!,
       );
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments", patientId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["attachments", patientId] });
+      toast.success("Anexo enviado.");
+    },
     onError: (err) => {
-      if (String(err.message) !== "Cancelado") Alert.alert("Upload", authErrorMessage(err));
+      if (String(err.message) !== "Cancelado") toast.error(authErrorMessage(err));
     },
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => deleteAttachment(patientId!, id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments", patientId] }),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   if (!patientId) {
@@ -62,7 +69,11 @@ export default function AttachScreen() {
       </SafeAreaView>
     );
   }
-  if (listQuery.isLoading) return <Loading />;
+  if (listQuery.isLoading) {
+    return (
+      <PageSkeleton variant="list" title="Anexos" onBack={() => router.back()} />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>

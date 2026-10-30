@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendPageParams, type PageResponse } from "./pagination";
 import type { NotificationItem, NotificationPreference } from "./types";
 
 export function getNotificationPreferences() {
@@ -17,8 +18,13 @@ export function updateNotificationPreferences(body: {
   });
 }
 
-export function listNotifications() {
-  return apiFetch<NotificationItem[]>("/api/v1/me/notifications");
+export function listNotifications(params?: { page?: number; size?: number }) {
+  const search = new URLSearchParams();
+  appendPageParams(search, params?.page, params?.size);
+  const qs = search.toString();
+  return apiFetch<PageResponse<NotificationItem>>(
+    `/api/v1/me/notifications${qs ? `?${qs}` : ""}`,
+  );
 }
 
 export function registerPushToken(expoPushToken: string, platform: string) {

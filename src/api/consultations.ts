@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendPageParams, type PageResponse } from "./pagination";
 
 export type ConsultationStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
@@ -22,6 +23,7 @@ export type Consultation = {
   status: ConsultationStatus;
   title?: string | null;
   scheduledAt?: string | null;
+  scheduledEndAt?: string | null;
   recommendations?: string | null;
 };
 
@@ -39,6 +41,14 @@ export function formatConsultationPlace(
     .join(" · ");
 }
 
-export function listConsultations(patientId: string) {
-  return apiFetch<Consultation[]>(`/api/v1/patients/${patientId}/consultations`);
+export function listConsultations(
+  patientId: string,
+  params?: { page?: number; size?: number },
+) {
+  const search = new URLSearchParams();
+  appendPageParams(search, params?.page, params?.size);
+  const qs = search.toString();
+  return apiFetch<PageResponse<Consultation>>(
+    `/api/v1/patients/${patientId}/consultations${qs ? `?${qs}` : ""}`,
+  );
 }

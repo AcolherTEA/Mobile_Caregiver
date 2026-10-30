@@ -7,7 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { createCrisisAlert } from "../../src/api/careNetwork";
-import { Button, ErrorText, Field, SoftPanel } from "../../src/components/ui";
+import { useToast } from "../../src/components/Toast";
+import { Button, Field, SoftPanel } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -17,9 +18,9 @@ export default function CrisisAlertScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
+  const toast = useToast();
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const alertMutation = useMutation({
     mutationFn: () => {
@@ -40,7 +41,7 @@ export default function CrisisAlertScreen() {
         },
       });
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   return (
@@ -57,7 +58,6 @@ export default function CrisisAlertScreen() {
         </Text>
       </SafeAreaView>
       <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 40, gap: 12 }}>
-        <ErrorText>{error}</ErrorText>
         <Field
           label="Mensagem para a rede (opcional)"
           value={message}

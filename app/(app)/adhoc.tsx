@@ -6,7 +6,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { listAdhocOutcomes } from "../../src/api/diary";
-import { Card, ErrorText, Loading, Muted, PageHeading } from "../../src/components/ui";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { Card, ErrorText, Muted, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -30,7 +31,15 @@ export default function AdhocScreen() {
       </SafeAreaView>
     );
   }
-  if (query.isLoading) return <Loading />;
+  if (query.isLoading) {
+    return (
+      <PageSkeleton
+        variant="list"
+        title="Registros pontuais"
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   const items = query.data ?? [];
 

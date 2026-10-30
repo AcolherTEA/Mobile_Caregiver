@@ -19,19 +19,31 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { listConsultations } from "../../../src/api/consultations";
-import { getDiaryBoard, getWeekSummary } from "../../../src/api/diary";
+import { MAX_PAGE_SIZE, pageContent } from "../../../src/api/pagination";
+import {
+  getDiaryBoard,
+  getDiaryCalendar,
+  getWeekSummary,
+} from "../../../src/api/diary";
 import { listAdministrations, listMedications } from "../../../src/api/medications";
 import type { Medication } from "../../../src/api/types";
 import { getPatient } from "../../../src/api/patients";
 import { Logo } from "../../../src/components/Logo";
+import { getCaregiverUpdateSummary } from "../../../src/api/updates";
+import { PageSkeleton } from "../../../src/components/Skeleton";
 import { ScoreRing } from "../../../src/components/ScoreRing";
+import { UnreadDot } from "../../../src/components/UnreadDot";
+import { UpcomingConsultationsCarousel } from "../../../src/components/UpcomingConsultationsCarousel";
 import { Avatar } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
+import { countUpcomingScheduled } from "../../../src/lib/agendaDayItems";
 import {
   buildDaySlots,
+  nowMinutesFortaleza,
   type DayDoseSlot,
 } from "../../../src/lib/medicationDaySlots";
 import { formatMedicationDose } from "../../../src/lib/medicationDose";
+import { computeWeekPresenceScore } from "../../../src/lib/weekPresenceScore";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { usePatientStore } from "../../../src/stores/patientStore";
 import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/theme";
@@ -138,48 +150,87 @@ export default function HomeScreen() {
     queryFn: () => listMedications(patientId!),
     enabled: !!patientId,
   });
+  const today = localDate();
+  const weekStart = mondayOf();
   const weekQuery = useQuery({
-    queryKey: ["week-summary", patientId],
-    queryFn: () => getWeekSummary(patientId!, mondayOf()),
+    queryKey: ["week-summary", patientId, weekStart],
+    queryFn: () => getWeekSummary(patientId!, weekStart),
+    enabled: !!patientId,
+  });
+  const calendarQuery = useQuery({
+    queryKey: ["diary-calendar", patientId, weekStart, today],
+    queryFn: () => getDiaryCalendar(patientId!, weekStart, today),
     enabled: !!patientId,
   });
   const adminsQuery = useQuery({
-    queryKey: ["administrations", patientId, localDate()],
-    queryFn: () => listAdministrations(patientId!, localDate(), localDate()),
+    queryKey: ["administrations", patientId, weekStart, today],
+    queryFn: () =>
+      listAdministrations(patientId!, weekStart, today, { size: MAX_PAGE_SIZE }),
     enabled: !!patientId,
   });
   const consultationsQuery = useQuery({
     queryKey: ["consultations", patientId],
-    queryFn: () => listConsultations(patientId!),
+    queryFn: () => listConsultations(patientId!, { size: MAX_PAGE_SIZE }),
     enabled: !!patientId,
   });
+  const updatesSummary = useQuery({
+    queryKey: ["caregiver-updates-summary"],
+    queryFn: getCaregiverUpdateSummary,
+    staleTime: 30_000,
+  });
+  const hasUnreadUpdates = (updatesSummary.data?.totalUnread ?? 0) > 0;
 
-  const today = localDate();
   const activeMeds = useMemo(
     () => (medsQuery.data ?? []).filter((m) => m.active !== false),
     [medsQuery.data],
   );
+  const weekAdmins = useMemo(
+    () => pageContent(adminsQuery.data),
+    [adminsQuery.data],
+  );
+  const consultations = useMemo(
+    () => pageContent(consultationsQuery.data),
+    [consultationsQuery.data],
+  );
   const upcomingConsultations = useMemo(() => {
     const now = Date.now();
-    return (consultationsQuery.data ?? [])
-      .filter(
-        (c) =>
-          c.status === "SCHEDULED" &&
-          c.scheduledAt &&
-          new Date(c.scheduledAt).getTime() >= now - 60 * 60 * 1000,
-      )
+    const horizon = now + 30 * 24 * 60 * 60 * 1000;
+    return consultations
+      .filter((c) => {
+        if (c.status !== "SCHEDULED" || !c.scheduledAt) return false;
+        const t = new Date(c.scheduledAt).getTime();
+        return t >= now - 60 * 60 * 1000 && t <= horizon;
+      })
       .sort(
         (a, b) =>
           new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime(),
-      )
-      .slice(0, 3);
-  }, [consultationsQuery.data]);
+      );
+  }, [consultations]);
+  const agendaBadge = useMemo(
+    () => countUpcomingScheduled(consultations, 7),
+    [consultations],
+  );
+
+  const presence = useMemo(
+    () =>
+      computeWeekPresenceScore({
+        calendarDays: calendarQuery.data?.days ?? [],
+        medications: activeMeds,
+        administrations: weekAdmins,
+        weekStart,
+        today,
+        nowMin: nowMinutesFortaleza(),
+        hasCareLoad:
+          activeMeds.length > 0 ||
+          (calendarQuery.data?.days ?? []).some((d) => (d.expectedDaily ?? 0) > 0),
+      }),
+    [calendarQuery.data, activeMeds, weekAdmins, weekStart, today],
+  );
 
   const upcomingDoses = useMemo(() => {
-    const admins = adminsQuery.data ?? [];
     const open: UpcomingDose[] = [];
     for (const med of activeMeds) {
-      const slots = buildDaySlots(med, admins, today);
+      const slots = buildDaySlots(med, weekAdmins, today);
       for (const slot of slots) {
         if (slot.status === "overdue" || slot.status === "pending") {
           open.push({ key: `${med.id}:${slot.key}`, medication: med, slot });
@@ -192,7 +243,7 @@ export default function HomeScreen() {
       if (byStatus !== 0) return byStatus;
       return a.slot.plannedMinutes - b.slot.plannedMinutes;
     });
-  }, [activeMeds, adminsQuery.data, today]);
+  }, [activeMeds, weekAdmins, today]);
 
   const overdueDoses = upcomingDoses.filter((d) => d.slot.status === "overdue");
   const nextDoses = upcomingDoses.filter((d) => d.slot.status === "pending");
@@ -213,6 +264,19 @@ export default function HomeScreen() {
 
   if (!patientId) return null;
 
+  if (
+    patientQuery.isLoading ||
+    diaryQuery.isLoading ||
+    medsQuery.isLoading ||
+    weekQuery.isLoading
+  ) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <PageSkeleton variant="cards" />
+      </SafeAreaView>
+    );
+  }
+
   const name = patientQuery.data?.fullName ?? "Criança";
   const isOpenFill = (status?: string) =>
     status !== "COMPLETE" && status !== "EVENT";
@@ -228,14 +292,7 @@ export default function HomeScreen() {
     ).length ?? 0;
 
   const week = weekQuery.data;
-  const presenceScore = week
-    ? Math.min(
-        100,
-        Math.round(
-          ((week.diaryCompletions + week.administrations) / Math.max(1, 14)) * 100,
-        ),
-      )
-    : 0;
+  const presenceScore = presence.percent;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -250,17 +307,26 @@ export default function HomeScreen() {
             <Flame size={14} color={colors.warning} />
             <Text style={styles.streakText}>{week?.diaryCompletions ?? 0}</Text>
           </View>
-          <Pressable onPress={() => router.push("/(app)/(tabs)/profile")}>
-            <Avatar
-              label={(user?.fullName ?? "U")
-                .split(/\s+/)
-                .map((p) => p[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()}
-              size={36}
-              round
-            />
+          <Pressable
+            onPress={() => router.push("/(app)/(tabs)/profile")}
+            accessibilityLabel="Perfil"
+          >
+            <View>
+              <Avatar
+                label={(user?.fullName ?? "U")
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+                size={36}
+                round
+              />
+              <UnreadDot
+                visible={hasUnreadUpdates}
+                style={{ position: "absolute", top: 0, right: 0 }}
+              />
+            </View>
           </Pressable>
         </View>
 
@@ -324,43 +390,18 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
-        {upcomingConsultations.length > 0 ? (
-          <View style={{ marginBottom: space.md }}>
-            <Text style={styles.sectionLabel}>Consultas agendadas</Text>
-            {upcomingConsultations.map((c) => (
-              <View key={c.id} style={styles.weekQuestion}>
-                <View style={[styles.iconChip, { backgroundColor: colors.primarySoft, marginRight: 10 }]}>
-                  <CalendarClock size={18} color={accent} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.wqTitle}>{c.title?.trim() || "Consulta médica"}</Text>
-                  <Text style={styles.weekSub}>
-                    {c.scheduledAt
-                      ? new Date(c.scheduledAt).toLocaleString("pt-BR", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })
-                      : ""}
-                    {c.physicianName ? ` · ${c.physicianName}` : ""}
-                  </Text>
-                  {c.careSite ? (
-                    <Text style={styles.weekSub}>
-                      {[c.careSite.organizationName, c.careSite.name, c.careSite.addressLine]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      {c.careSite.city
-                        ? ` · ${c.careSite.city}${c.careSite.state ? `/${c.careSite.state}` : ""}`
-                        : ""}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
+        <UpcomingConsultationsCarousel consultations={upcomingConsultations} />
 
         <Text style={styles.sectionLabel}>Acompanhamento</Text>
         <View style={styles.grid}>
+          <HomeTile
+            styles={styles}
+            title="Agenda"
+            badge={agendaBadge || undefined}
+            icon={<CalendarClock size={20} color={accent} />}
+            colors={colors}
+            onPress={() => router.push("/(app)/agenda")}
+          />
           <HomeTile
             styles={styles}
             title="Medicações"

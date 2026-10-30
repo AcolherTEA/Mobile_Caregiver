@@ -71,8 +71,8 @@ export const useAuthStore = create<AuthState>()(
       setHydrated: (value) => set({ hydrated: value }),
       setSessionFromResponse: (data) => {
         const session: AuthSession = {
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken,
+          accessToken: data.accessToken!,
+          refreshToken: data.refreshToken!,
           expiresAt: Date.now() + (data.expiresIn ?? 0) * 1000,
           user: data.user,
         };

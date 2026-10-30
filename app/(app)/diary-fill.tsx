@@ -15,6 +15,8 @@ import {
 } from "../../src/api/diary";
 import type { DiaryCard, DiaryField } from "../../src/api/types";
 import { ConfirmSaveModal } from "../../src/components/ConfirmSaveModal";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   answersFromCard,
   answersToPayload,
@@ -25,7 +27,6 @@ import {
   Button,
   ErrorText,
   Field,
-  Loading,
   Muted,
   PageHeading,
   SoftPanel,
@@ -140,9 +141,9 @@ export default function DiaryFillScreen() {
   const navigation = useNavigation();
   const targetDate = typeof dateParam === "string" && dateParam ? dateParam : undefined;
 
+  const toast = useToast();
   const [answers, setAnswers] = useState<AnswerMap>({});
   const [baseline, setBaseline] = useState<AnswerMap>({});
-  const [error, setError] = useState<string | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveGuard, setLeaveGuard] = useState(true);
   const [notifyNetwork, setNotifyNetwork] = useState(false);
@@ -254,6 +255,7 @@ export default function DiaryFillScreen() {
       await queryClient.invalidateQueries({ queryKey: ["continuity", patientId] });
       await queryClient.invalidateQueries({ queryKey: ["week-summary", patientId] });
       setBaseline(answers);
+      toast.success("Registro salvo.");
       if (!pendingLeave.current) {
         pendingLeave.current = { kind: "back" };
       }
@@ -269,7 +271,7 @@ export default function DiaryFillScreen() {
       finishLeave();
     },
     onError: (err) => {
-      setError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
       setLeaveOpen(false);
     },
   });
@@ -297,7 +299,9 @@ export default function DiaryFillScreen() {
     );
   }
   if (diaryQuery.isLoading || adhocQuery.isLoading || catalogQuery.isLoading) {
-    return <Loading />;
+    return (
+      <PageSkeleton variant="diary" title="Registrar" onBack={() => router.back()} />
+    );
   }
   if (!card || !card.questions.length) {
     return (
@@ -339,7 +343,6 @@ export default function DiaryFillScreen() {
             }
           />
           {!card.editable ? <Muted>Neste momento este registro não pode ser editado.</Muted> : null}
-          <ErrorText>{error}</ErrorText>
 
           <DynamicOutcomeForm
             questions={card.questions}

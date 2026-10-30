@@ -22,13 +22,18 @@ export type UserSummary = {
 };
 
 export type AuthTokensResponse = {
-  accessToken: string;
-  refreshToken: string;
-  tokenType: string;
-  expiresIn: number;
-  sessionId: string;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  tokenType?: string | null;
+  expiresIn?: number | null;
+  sessionId?: string | null;
   accountType: AccountType;
   user: UserSummary;
+  emailVerificationRequired?: boolean | null;
+};
+
+export type MessageResponse = {
+  message: string;
 };
 
 export type LegalTermVersionResponse = {
@@ -207,10 +212,6 @@ export type DiaryHistoryItem = {
   fillStatus: DiaryFillStatus;
   late: boolean;
   savedAt?: string | null;
-};
-
-export type DiaryHistory = {
-  items: DiaryHistoryItem[];
 };
 
 export type DiaryCalendarDay = {

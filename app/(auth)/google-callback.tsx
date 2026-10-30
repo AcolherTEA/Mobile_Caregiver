@@ -10,7 +10,8 @@ import {
 } from "../../src/api/auth";
 import type { LegalTermVersionResponse } from "../../src/api/types";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
-import { ErrorText, Loading, Muted } from "../../src/components/ui";
+import { useToast } from "../../src/components/Toast";
+import { Loading, Muted } from "../../src/components/ui";
 import { mapGoogleCallbackError } from "../../src/lib/googleAuth";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
@@ -23,9 +24,10 @@ import { useTheme } from "../../src/theme/ThemeProvider";
  */
 export default function GoogleCallbackScreen() {
   const { colors } = useTheme();
+  const toast = useToast();
   const params = useLocalSearchParams<{ ticket?: string; error?: string }>();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [terms, setTerms] = useState<LegalTermVersionResponse[]>([]);
   const [accepted, setAccepted] = useState(false);
@@ -37,12 +39,15 @@ export default function GoogleCallbackScreen() {
     let cancelled = false;
     (async () => {
       if (params.error) {
-        setError(mapGoogleCallbackError(String(params.error)));
+        const msg = mapGoogleCallbackError(String(params.error));
+        toast.error(msg);
+        setFailed(true);
         return;
       }
       const nextTicket = typeof params.ticket === "string" ? params.ticket : "";
       if (!nextTicket) {
-        setError("Ticket Google ausente.");
+        toast.error("Ticket Google ausente.");
+        setFailed(true);
         return;
       }
       // Evita double-complete (Strict Mode / remount) queimando o ticket.
@@ -63,22 +68,22 @@ export default function GoogleCallbackScreen() {
           setTerms(required);
           setAccepted(false);
           setModalOpen(true);
-          setError("Aceite o termo de privacidade atualizado para continuar.");
+          toast.error("Aceite o termo de privacidade atualizado para continuar.");
           return;
         }
         startedTicket.current = null;
-        setError(authErrorMessage(err));
+        toast.error(authErrorMessage(err));
+        setFailed(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [params.ticket, params.error, setSession]);
+  }, [params.ticket, params.error, setSession, toast]);
 
   const onAccept = async () => {
     if (!ticket || !accepted || terms.length === 0) return;
     setBusy(true);
-    setError(null);
     try {
       const ids = terms.map((t) => t.termVersionId).filter(Boolean) as string[];
       const tokens = await completeGoogleLogin(ticket, ids);
@@ -87,7 +92,7 @@ export default function GoogleCallbackScreen() {
       setModalOpen(false);
       router.replace("/");
     } catch (err) {
-      setError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -95,9 +100,10 @@ export default function GoogleCallbackScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, padding: space.lg, justifyContent: "center" }}>
-      {error && !modalOpen ? <ErrorText>{error}</ErrorText> : null}
-      {!error && !modalOpen ? <Loading /> : null}
-      {error && !modalOpen ? <Muted>Volte e tente o login com Google de novo.</Muted> : null}
+      {!failed && !modalOpen ? <Loading /> : null}
+      {failed && !modalOpen ? (
+        <Muted>Volte e tente o login com Google de novo.</Muted>
+      ) : null}
 
       <TermsConsentModal
         visible={modalOpen}

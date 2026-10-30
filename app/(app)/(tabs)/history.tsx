@@ -23,9 +23,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryCalendar, getDiaryHistory } from "../../../src/api/diary";
+import { MAX_PAGE_SIZE, pageContent } from "../../../src/api/pagination";
 import type { DiaryCalendarDay, DiaryFillStatus } from "../../../src/api/types";
 import { listAdministrations } from "../../../src/api/medications";
 import { DateBadge } from "../../../src/components/DateBadge";
+import { Skeleton } from "../../../src/components/Skeleton";
 import { OptionSelect } from "../../../src/components/ui";
 import { localDate } from "../../../src/local/careData";
 import {
@@ -151,6 +153,7 @@ export default function HistoryScreen() {
         from: bounds.from,
         to: bounds.to,
         outcomeCode: outcomeFilter,
+        size: MAX_PAGE_SIZE,
       }),
     enabled: !!patientId && (tab === "geral" || tab === "crises" || tab === "intercorrencias"),
   });
@@ -160,14 +163,24 @@ export default function HistoryScreen() {
     queryFn: async () => {
       const range = { from: bounds.from, to: bounds.to };
       const [adhoc, outcome, change] = await Promise.all([
-        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_ADHOC" }),
-        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_OUTCOME" }),
-        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_CHANGE" }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_ADHOC", size: MAX_PAGE_SIZE }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_OUTCOME", size: MAX_PAGE_SIZE }),
+        getDiaryHistory(patientId!, { ...range, outcomeCode: "MEDICATION_CHANGE", size: MAX_PAGE_SIZE }),
       ]);
+      const content = [
+        ...pageContent(adhoc),
+        ...pageContent(outcome),
+        ...pageContent(change),
+      ].sort((a, b) =>
+        (b.savedAt ?? b.periodStart).localeCompare(a.savedAt ?? a.periodStart),
+      );
       return {
-        items: [...adhoc.items, ...outcome.items, ...change.items].sort((a, b) =>
-          (b.savedAt ?? b.periodStart).localeCompare(a.savedAt ?? a.periodStart),
-        ),
+        content,
+        page: 0,
+        size: content.length,
+        totalElements: content.length,
+        totalPages: 1,
+        hasNext: false,
       };
     },
     enabled: !!patientId && tab === "meds",
@@ -183,7 +196,8 @@ export default function HistoryScreen() {
 
   const adminsQuery = useQuery({
     queryKey: ["administrations", patientId, "history", patientSince],
-    queryFn: () => listAdministrations(patientId!, patientSince, today),
+    queryFn: () =>
+      listAdministrations(patientId!, patientSince, today, { size: MAX_PAGE_SIZE }),
     enabled: !!patientId && tab === "meds",
   });
   const sinceDate = parseIso(patientSince);
@@ -217,7 +231,9 @@ export default function HistoryScreen() {
 
   const historyRows = useMemo(() => {
     const source =
-      tab === "meds" ? (medsHistoryQuery.data?.items ?? []) : (historyQuery.data?.items ?? []);
+      tab === "meds"
+        ? pageContent(medsHistoryQuery.data)
+        : pageContent(historyQuery.data);
     const all = source
       .filter((i) => coversDate(i.periodStart, i.periodEnd, focusDate))
       .map((i) => {
@@ -249,7 +265,7 @@ export default function HistoryScreen() {
   }, [historyQuery.data, medsHistoryQuery.data, q, tab, fillStyles, focusDate]);
 
   const dayAdmins = useMemo(() => {
-    return (adminsQuery.data ?? []).filter((a) => {
+    return pageContent(adminsQuery.data).filter((a) => {
       const when = a.administeredAt || a.plannedAt;
       return when ? fortalezaDateKey(when) === focusDate : false;
     });
@@ -382,7 +398,11 @@ export default function HistoryScreen() {
               : null}
 
             {(tab === "meds" ? medsHistoryQuery : historyQuery).isLoading ? (
-              <Text style={styles.empty}>Carregando registros…</Text>
+              <View style={{ gap: 12, marginTop: 8 }}>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <Skeleton key={i} height={64} radius={16} />
+                ))}
+              </View>
             ) : (tab === "meds" ? medsHistoryQuery : historyQuery).isError ? (
               <Text style={styles.empty}>
                 Não foi possível carregar o histórico. Confira se o servidor está atualizado.
@@ -534,7 +554,7 @@ export default function HistoryScreen() {
               })}
             </View>
             {calendarQuery.isLoading ? (
-              <Text style={styles.calHint}>Carregando…</Text>
+              <Skeleton height={14} width="85%" radius={999} style={{ marginTop: 8 }} />
             ) : (
               <Text style={styles.calHint}>
                 Desde {formatPeriod(patientSince)} · toque em um dia para ver e completar

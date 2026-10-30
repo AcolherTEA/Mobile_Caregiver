@@ -1,8 +1,12 @@
-import { Tabs } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { Tabs, useFocusEffect } from "expo-router";
 import { ClipboardList, CalendarDays, Home, User } from "lucide-react-native";
+import { useCallback } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { getCaregiverUpdateSummary } from "../../../src/api/updates";
+import { UnreadDot } from "../../../src/components/UnreadDot";
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
 function TabIcon({
@@ -10,11 +14,13 @@ function TabIcon({
   color,
   focused,
   activeColor,
+  badge,
 }: {
   Icon: typeof Home;
   color: string;
   focused: boolean;
   activeColor: string;
+  badge?: boolean;
 }) {
   return (
     <View style={{ alignItems: "center", justifyContent: "center", marginTop: 2 }}>
@@ -31,7 +37,14 @@ function TabIcon({
       ) : (
         <View style={{ height: 7 }} />
       )}
-      <Icon size={22} color={color} strokeWidth={2.1} />
+      <View>
+        <Icon size={22} color={color} strokeWidth={2.1} />
+        <UnreadDot
+          visible={!!badge}
+          size={8}
+          style={{ position: "absolute", top: -2, right: -4 }}
+        />
+      </View>
     </View>
   );
 }
@@ -45,6 +58,19 @@ export default function TabsLayout() {
   const contentH = 56;
   const tabBarHeight = contentH + bottomPad;
   const active = colors.primary;
+
+  const updatesSummary = useQuery({
+    queryKey: ["caregiver-updates-summary"],
+    queryFn: getCaregiverUpdateSummary,
+    staleTime: 30_000,
+  });
+  const hasUnread = (updatesSummary.data?.totalUnread ?? 0) > 0;
+
+  useFocusEffect(
+    useCallback(() => {
+      void updatesSummary.refetch();
+    }, [updatesSummary.refetch]),
+  );
 
   return (
     <Tabs
@@ -122,7 +148,13 @@ export default function TabsLayout() {
         options={{
           title: "Perfil",
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={User} color={String(color)} focused={focused} activeColor={active} />
+            <TabIcon
+              Icon={User}
+              color={String(color)}
+              focused={focused}
+              activeColor={active}
+              badge={hasUnread}
+            />
           ),
         }}
       />

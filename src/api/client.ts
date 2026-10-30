@@ -3,7 +3,7 @@ import type { ApiErrorBody, AuthTokensResponse } from "./types";
 
 const CLIENT_ID = "mobile-caregiver";
 const AUTH_PUBLIC_PATH_RE =
-  /\/api\/v1\/(?:health|legal-terms\/|auth\/(?:register|login|consents|refresh|google\/))/;
+  /\/api\/v1\/(?:health|legal-terms\/|auth\/(?:register|login|consents|refresh|forgot-password|verify-reset-code|reset-password|verify-email|resend-verification|google\/))/;
 const REFRESH_PATH = "/api/v1/auth/refresh";
 
 export function getApiBaseUrl(): string {

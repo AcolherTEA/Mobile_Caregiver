@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard } from "../../src/api/diary";
-import { Button, Loading, PageHeading } from "../../src/components/ui";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { Button, PageHeading } from "../../src/components/ui";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -30,7 +31,15 @@ export default function WeeklyScreen() {
       </SafeAreaView>
     );
   }
-  if (diaryQuery.isLoading) return <Loading />;
+  if (diaryQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="cards"
+        title="Pergunta da semana"
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   const items = (diaryQuery.data?.items ?? []).filter(
     (i) => i.cadence === "WEEKLY" || i.cadence === "MONTHLY",

@@ -1,14 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
-import { ChevronRight, Plus } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { Bell, ChevronRight, Plus } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
 import { listMonitors } from "../../src/api/diary";
+import { MAX_PAGE_SIZE, pageContent } from "../../src/api/pagination";
 import { createPatient, listPatients } from "../../src/api/patients";
 import type { PatientSex } from "../../src/api/types";
+import { getCaregiverUpdateSummary } from "../../src/api/updates";
+import { useToast } from "../../src/components/Toast";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { UnreadDot } from "../../src/components/UnreadDot";
 import {
   Avatar,
   BottomSheet,
@@ -16,7 +21,6 @@ import {
   DateField,
   ErrorText,
   Field,
-  Loading,
   MunicipalityFields,
   OptionSelect,
   PageHeading,
@@ -56,17 +60,31 @@ export default function ChildrenScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
+  const toast = useToast();
   const queryClient = useQueryClient();
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(resetCreateForm);
-  const [error, setError] = useState<string | null>(null);
 
   const patientsQuery = useQuery({
     queryKey: ["patients"],
-    queryFn: listPatients,
+    queryFn: () => listPatients({ size: MAX_PAGE_SIZE }),
   });
+
+  const updatesSummary = useQuery({
+    queryKey: ["caregiver-updates-summary"],
+    queryFn: getCaregiverUpdateSummary,
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      void updatesSummary.refetch();
+    }, [updatesSummary.refetch]),
+  );
+
+  const totalUnread = updatesSummary.data?.totalUnread ?? 0;
+  const unreadByPatient = updatesSummary.data?.byPatientId ?? {};
 
   const createMutation = useMutation({
     mutationFn: () => {
@@ -106,7 +124,7 @@ export default function ChildrenScreen() {
         params: { patientId: patient.id, next: "tracking" },
       });
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const canCreate =
@@ -118,7 +136,7 @@ export default function ChildrenScreen() {
 
   const continueWith = async (patientId: string) => {
     setSelected(patientId);
-    const patient = (patientsQuery.data ?? []).find((p) => p.id === patientId);
+    const patient = pageContent(patientsQuery.data).find((p) => p.id === patientId);
     if (patient && needsCaregiverDemographics(patient)) {
       router.push({ pathname: "/(app)/complete-profile", params: { patientId } });
       return;
@@ -127,36 +145,69 @@ export default function ChildrenScreen() {
       const monitors = await listMonitors(patientId);
       const active = monitors.some((m) => m.active && m.cadence !== "ADHOC");
       if (!active) {
-        router.replace("/(app)/tracking");
+        router.replace({ pathname: "/(app)/tracking", params: { next: "tracking" } });
         return;
       }
     } catch {
-      router.replace("/(app)/tracking");
+      router.replace({ pathname: "/(app)/tracking", params: { next: "tracking" } });
       return;
     }
     router.replace("/(app)/(tabs)/home");
   };
 
   useEffect(() => {
-    if (!selectedId && (patientsQuery.data?.length ?? 0) === 1) {
-      setSelected(patientsQuery.data![0].id);
+    const patients = pageContent(patientsQuery.data);
+    if (!selectedId && patients.length === 1) {
+      setSelected(patients[0].id);
     }
   }, [patientsQuery.data, selectedId, setSelected]);
 
-  if (patientsQuery.isLoading) return <Loading />;
+  if (patientsQuery.isLoading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <PageHeading
+          title="Crianças"
+          subtitle="Escolha a criança para continuar. O médico pode ter enviado o convite."
+        />
+        <PageSkeleton variant="list" />
+      </SafeAreaView>
+    );
+  }
 
-  const selected = (patientsQuery.data ?? []).find((p) => p.id === selectedId);
+  const patientRows = pageContent(patientsQuery.data);
+  const selected = patientRows.find((p) => p.id === selectedId);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <PageHeading
-        title="Quem você cuida?"
+        title="Crianças"
         subtitle="Escolha a criança para continuar. O médico pode ter enviado o convite."
       />
-      <ErrorText>{error ?? (patientsQuery.error ? authErrorMessage(patientsQuery.error) : null)}</ErrorText>
+      <ErrorText>{patientsQuery.error ? authErrorMessage(patientsQuery.error) : null}</ErrorText>
+
+      <Pressable
+        style={styles.updatesBtn}
+        onPress={() => router.push("/(app)/updates")}
+        accessibilityRole="button"
+        accessibilityLabel="Atualizações"
+      >
+        <View style={styles.updatesIconWrap}>
+          <Bell size={18} color={colors.primary} />
+          <UnreadDot visible={totalUnread > 0} style={styles.updatesDot} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.updatesTitle}>Atualizações</Text>
+          <Text style={styles.updatesHint}>
+            Consultas e mudanças no perfil clínico
+          </Text>
+        </View>
+        <ChevronRight size={18} color={colors.muted} />
+      </Pressable>
+
+      <Text style={styles.sectionLabel}>Minhas crianças</Text>
 
       <FlatList
-        data={patientsQuery.data ?? []}
+        data={patientRows}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ gap: 10, paddingBottom: 120 }}
         ListEmptyComponent={
@@ -167,6 +218,7 @@ export default function ChildrenScreen() {
         renderItem={({ item, index }) => {
           const active = item.id === selectedId;
           const needComplete = needsCaregiverDemographics(item);
+          const childUnread = (unreadByPatient[item.id] ?? 0) > 0;
           const ageHint =
             item.birthDate != null
               ? `${Math.max(0, new Date().getFullYear() - Number(String(item.birthDate).slice(0, 4)))} anos`
@@ -179,10 +231,30 @@ export default function ChildrenScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Avatar
-                  label={initials(item.fullName) || "?"}
-                  tone={index % 2 ? "teal" : "primary"}
-                />
+                <Pressable
+                  onPress={(e) => {
+                    e.stopPropagation?.();
+                    if (childUnread) {
+                      router.push({
+                        pathname: "/(app)/updates",
+                        params: { patientId: item.id },
+                      });
+                    } else {
+                      setSelected(item.id);
+                    }
+                  }}
+                  accessibilityLabel={
+                    childUnread
+                      ? `Atualizações de ${item.fullName}`
+                      : undefined
+                  }
+                >
+                  <Avatar
+                    label={initials(item.fullName) || "?"}
+                    tone={index % 2 ? "teal" : "primary"}
+                  />
+                  <UnreadDot visible={childUnread} style={styles.childDot} />
+                </Pressable>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.childName}>{item.fullName}</Text>
                   <Text style={styles.childMeta}>
@@ -198,20 +270,39 @@ export default function ChildrenScreen() {
                 </View>
                 {active ? <View style={styles.check} /> : null}
               </Pressable>
-              <Pressable
-                style={styles.manageBtn}
-                onPress={() => {
-                  setSelected(item.id);
-                  router.push({
-                    pathname: "/(app)/child-profile",
-                    params: { patientId: item.id },
-                  });
-                }}
-                accessibilityLabel={`Ver e editar ${item.fullName}`}
-              >
-                <Text style={styles.manageText}>Ficha</Text>
-                <ChevronRight size={16} color={colors.primary} />
-              </Pressable>
+              <View style={styles.manageRow}>
+                {childUnread ? (
+                  <Pressable
+                    style={styles.updatesLink}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(app)/updates",
+                        params: { patientId: item.id },
+                      })
+                    }
+                    accessibilityLabel={`Ver atualizações de ${item.fullName}`}
+                  >
+                    <Bell size={14} color={colors.danger} />
+                    <Text style={styles.updatesLinkText}>Novidades</Text>
+                  </Pressable>
+                ) : (
+                  <View />
+                )}
+                <Pressable
+                  style={styles.manageBtn}
+                  onPress={() => {
+                    setSelected(item.id);
+                    router.push({
+                      pathname: "/(app)/child-profile",
+                      params: { patientId: item.id },
+                    });
+                  }}
+                  accessibilityLabel={`Ver e editar ${item.fullName}`}
+                >
+                  <Text style={styles.manageText}>Ficha</Text>
+                  <ChevronRight size={16} color={colors.primary} />
+                </Pressable>
+              </View>
             </View>
           );
         }}
@@ -237,10 +328,7 @@ export default function ChildrenScreen() {
 
       <BottomSheet
         visible={showForm}
-        onClose={() => {
-          setShowForm(false);
-          setError(null);
-        }}
+        onClose={() => setShowForm(false)}
         title="Nova criança"
       >
         <Text style={styles.sheetHint}>
@@ -288,14 +376,12 @@ export default function ChildrenScreen() {
           onChangeText={(emergencyRelation) => setForm((f) => ({ ...f, emergencyRelation }))}
           placeholder="Mãe, pai, avó…"
         />
-        <ErrorText>{error}</ErrorText>
         <View style={{ marginTop: 16, marginBottom: 24 }}>
           <Button
             label={createMutation.isPending ? "Salvando…" : "Salvar e continuar"}
             onPress={() => {
-              setError(null);
               if (!canCreate) {
-                setError(
+                toast.error(
                   "Preencha nome, nascimento (DD/MM/AAAA), estado, município, contato e telefone.",
                 );
                 return;
@@ -352,6 +438,21 @@ function makeStyles(c: ThemeColors) {
       borderRadius: 9,
       backgroundColor: c.primary,
     },
+    manageRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.line,
+      paddingLeft: 16,
+    },
+    updatesLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 10,
+    },
+    updatesLinkText: { fontSize: 12, fontWeight: "700", color: c.danger },
     manageBtn: {
       flexDirection: "row",
       alignItems: "center",
@@ -359,10 +460,33 @@ function makeStyles(c: ThemeColors) {
       gap: 4,
       paddingHorizontal: 16,
       paddingVertical: 10,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.line,
     },
     manageText: { fontSize: 12, fontWeight: "700", color: c.primary },
+    updatesBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      marginBottom: 10,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.card,
+    },
+    updatesIconWrap: { position: "relative", padding: 2 },
+    updatesDot: { position: "absolute", top: 0, right: 0 },
+    updatesTitle: { fontSize: 14, fontWeight: "700", color: c.textStrong },
+    updatesHint: { fontSize: 11, color: c.muted, marginTop: 2 },
+    sectionLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: c.muted,
+      marginBottom: 8,
+      textTransform: "uppercase",
+      letterSpacing: 0.4,
+    },
+    childDot: { position: "absolute", top: -1, right: -1 },
     addCard: {
       borderWidth: 1,
       borderStyle: "dashed",

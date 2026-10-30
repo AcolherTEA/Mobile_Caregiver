@@ -5,12 +5,13 @@ import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { pageContent } from "../../src/api/pagination";
 import { listAdministrations, listMedications } from "../../src/api/medications";
+import { PageSkeleton } from "../../src/components/Skeleton";
 import {
   Button,
   Card,
   ErrorText,
-  Loading,
   Muted,
   PageHeading,
   SoftPanel,
@@ -65,7 +66,15 @@ export default function MedicationsTodayScreen() {
     );
   }
 
-  if (medsQuery.isLoading || adminsQuery.isLoading) return <Loading />;
+  if (medsQuery.isLoading || adminsQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="list"
+        title="Medicações prescritas"
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -93,7 +102,7 @@ export default function MedicationsTodayScreen() {
           </SoftPanel>
         ) : (
           activeMeds.map((med) => {
-            const slots = buildDaySlots(med, adminsQuery.data ?? [], today);
+            const slots = buildDaySlots(med, pageContent(adminsQuery.data), today);
             const next = nextOpenSlot(slots);
             const doseLabel = formatMedicationDose(med.dose, med.doseUnit);
             const overdueCount = slots.filter((s) => s.status === "overdue").length;

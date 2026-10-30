@@ -1,6 +1,6 @@
 import { Link, router } from "expo-router";
 import { useState, useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -9,16 +9,18 @@ import {
   completeGoogleLogin,
   fetchRequiredTerms,
   isConsentRequired,
+  isEmailNotVerified,
   login,
+  resendVerification,
 } from "../../src/api/auth";
 import type { AuthTokensResponse, LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
   Divider,
-  ErrorText,
   Field,
   KeyboardForm,
   Muted,
@@ -36,11 +38,11 @@ export default function LoginScreen() {
   const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
 
+  const toast = useToast();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [terms, setTerms] = useState<LegalTermVersionResponse[]>([]);
   const [accepted, setAccepted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -63,7 +65,6 @@ export default function LoginScreen() {
 
   const onGoogle = async () => {
     setBusy(true);
-    setError(null);
     try {
       await finish(await signInWithGoogle());
     } catch (err) {
@@ -73,18 +74,24 @@ export default function LoginScreen() {
             ? err.requiredTerms
             : await fetchRequiredTerms("LOGIN").catch(() => []);
         showConsent(required, { ticket: err.ticket, terms: required });
-        setError("Aceite o termo de privacidade atualizado para continuar.");
+        toast.error("Aceite o termo de privacidade atualizado para continuar.");
       } else {
-        setError(authErrorMessage(err));
+        toast.error(authErrorMessage(err));
       }
     } finally {
       setBusy(false);
     }
   };
 
+  const goVerifyEmail = (targetEmail: string) => {
+    router.push({
+      pathname: "/(auth)/verify-email",
+      params: { email: targetEmail.trim().toLowerCase() },
+    });
+  };
+
   const onSubmit = async () => {
     setBusy(true);
-    setError(null);
     try {
       await finish(await login(email, password));
     } catch (err) {
@@ -92,9 +99,30 @@ export default function LoginScreen() {
         const required =
           err.data.requiredTerms ?? (await fetchRequiredTerms("LOGIN").catch(() => []));
         showConsent(required);
-        setError("Aceite o termo de privacidade atualizado para continuar.");
+        toast.error("Aceite o termo de privacidade atualizado para continuar.");
+      } else if (isEmailNotVerified(err)) {
+        const targetEmail = email.trim().toLowerCase();
+        Alert.alert("E-mail não verificado", authErrorMessage(err), [
+          { text: "Cancelar", style: "cancel" },
+          {
+            text: "Inserir código",
+            onPress: () => goVerifyEmail(targetEmail),
+          },
+          {
+            text: "Reenviar código",
+            onPress: async () => {
+              try {
+                await resendVerification(targetEmail);
+                toast.info("Se o e-mail estiver pendente, enviamos um novo código.");
+                goVerifyEmail(targetEmail);
+              } catch (resendErr) {
+                toast.error(authErrorMessage(resendErr));
+              }
+            },
+          },
+        ]);
       } else {
-        setError(authErrorMessage(err));
+        toast.error(authErrorMessage(err));
       }
     } finally {
       setBusy(false);
@@ -103,11 +131,10 @@ export default function LoginScreen() {
 
   const onAcceptModal = async () => {
     if (!accepted || terms.length === 0) {
-      setError("Marque que leu e aceita o termo.");
+      toast.error("Marque que leu e aceita o termo.");
       return;
     }
     setBusy(true);
-    setError(null);
     try {
       if (pendingGoogle) {
         const ids = terms.map((t) => t.termVersionId).filter(Boolean) as string[];
@@ -116,7 +143,7 @@ export default function LoginScreen() {
       }
       await finish(await acceptConsentsAndLogin({ email, password, terms }));
     } catch (err) {
-      setError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -149,7 +176,9 @@ export default function LoginScreen() {
           onChangeText={setEmail}
         />
         <Field label="Senha" secureTextEntry value={password} onChangeText={setPassword} />
-        <ErrorText>{error}</ErrorText>
+        <Link href="/(auth)/forgot-password" style={styles.forgotLink}>
+          Esqueci minha senha
+        </Link>
         <View style={{ marginTop: 20 }}>
           <Button label={busy ? "Aguarde…" : "Entrar"} onPress={onSubmit} disabled={busy} />
         </View>
@@ -186,6 +215,13 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       gap: 8,
     },
     back: { color: c.primary, fontWeight: "600", fontSize: 12 },
+    forgotLink: {
+      color: c.primary,
+      alignSelf: "flex-end",
+      fontWeight: "600",
+      marginTop: 10,
+      fontSize: 12,
+    },
     link: {
       color: c.primary,
       textAlign: "center",

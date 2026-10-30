@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BiometricLockGate } from "../src/components/BiometricLockGate";
+import { ToastProvider } from "../src/components/Toast";
 import {
   attachNotificationResponseListener,
   startReminderSyncOnAppState,
@@ -82,7 +83,9 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <RootNavigation />
+            <ToastProvider>
+              <RootNavigation />
+            </ToastProvider>
           </ThemeProvider>
         </QueryClientProvider>
       </SafeAreaProvider>

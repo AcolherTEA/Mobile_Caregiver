@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { router } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
 import {
   Bell,
   BookOpen,
@@ -10,13 +11,16 @@ import {
   ListChecks,
   Users,
   CalendarHeart,
+  Inbox,
 } from "lucide-react-native";
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
+import { getCaregiverUpdateSummary } from "../../../src/api/updates";
 import { Logo } from "../../../src/components/Logo";
 import { ThemeToggle } from "../../../src/components/ThemeToggle";
+import { UnreadDot } from "../../../src/components/UnreadDot";
 import { Avatar } from "../../../src/components/ui";
 import {
   authenticateWithBiometrics,
@@ -32,11 +36,20 @@ import { useTheme } from "../../../src/theme/ThemeProvider";
 
 const links = [
   {
+    href: "/(app)/updates",
+    label: "Atualizações",
+    icon: Inbox,
+    hint: "Consultas e perfil clínico",
+    dangerHint: false,
+    showUnread: true,
+  },
+  {
     href: "/(app)/my-week",
     label: "Minha semana",
     icon: CalendarHeart,
     hint: "Presença e encorajamento",
     dangerHint: false,
+    showUnread: false,
   },
   {
     href: "/(app)/contacts",
@@ -44,6 +57,7 @@ const links = [
     icon: Users,
     hint: "Avisar família e equipe",
     dangerHint: false,
+    showUnread: false,
   },
   {
     href: "/(app)/children",
@@ -51,13 +65,15 @@ const links = [
     icon: Baby,
     hint: "Trocar, editar ficha e laudo",
     dangerHint: false,
+    showUnread: false,
   },
   {
     href: "/(app)/tracking",
     label: "O que acompanhar",
     icon: ListChecks,
-    hint: "Sono, crises, comida…",
+    hint: "Definido pelo médico",
     dangerHint: false,
+    showUnread: false,
   },
   {
     href: "/(app)/guide",
@@ -65,6 +81,7 @@ const links = [
     icon: BookOpen,
     hint: "Passos e SAMU 192",
     dangerHint: true,
+    showUnread: false,
   },
   {
     href: "/(app)/reminder-settings",
@@ -72,6 +89,7 @@ const links = [
     icon: Bell,
     hint: "Preferências locais",
     dangerHint: false,
+    showUnread: false,
   },
 ] as const;
 
@@ -88,6 +106,18 @@ export default function ProfileScreen() {
   const user = session?.user;
   const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+
+  const updatesSummary = useQuery({
+    queryKey: ["caregiver-updates-summary"],
+    queryFn: getCaregiverUpdateSummary,
+  });
+  const hasUnreadUpdates = (updatesSummary.data?.totalUnread ?? 0) > 0;
+
+  useFocusEffect(
+    useCallback(() => {
+      void updatesSummary.refetch();
+    }, [updatesSummary.refetch]),
+  );
 
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -185,6 +215,9 @@ export default function ProfileScreen() {
                 size={18}
                 color={item.dangerHint ? colors.danger : colors.primary}
               />
+              {item.showUnread ? (
+                <UnreadDot visible={hasUnreadUpdates} style={styles.linkDot} />
+              ) : null}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>{item.label}</Text>
@@ -309,7 +342,9 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       backgroundColor: c.primarySoft,
       alignItems: "center",
       justifyContent: "center",
+      position: "relative",
     },
+    linkDot: { position: "absolute", top: 4, right: 4 },
     rowTitle: {
       fontSize: 14,
       fontWeight: "700",

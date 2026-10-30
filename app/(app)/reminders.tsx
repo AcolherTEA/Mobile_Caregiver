@@ -15,12 +15,13 @@ import {
   type CareReminder,
 } from "../../src/api/careReminders";
 import { listConsultations } from "../../src/api/consultations";
+import { MAX_PAGE_SIZE, pageContent } from "../../src/api/pagination";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
   Card,
-  ErrorText,
   Field,
-  Loading,
   Muted,
   OptionSelect,
   PageHeading,
@@ -41,6 +42,7 @@ export default function RemindersScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
+  const toast = useToast();
   const patientId = usePatientStore((s) => s.selectedPatientId);
   const queryClient = useQueryClient();
   const [typeId, setTypeId] = useState<string | null>(null);
@@ -50,7 +52,6 @@ export default function RemindersScreen() {
   const [customCode, setCustomCode] = useState("");
   const [customName, setCustomName] = useState("");
   const [editingReminder, setEditingReminder] = useState<CareReminder | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const typesQuery = useQuery({ queryKey: ["care-reminder-types"], queryFn: listCareReminderTypes });
   const remindersQuery = useQuery({
@@ -60,7 +61,7 @@ export default function RemindersScreen() {
   });
   const consultationsQuery = useQuery({
     queryKey: ["consultations", patientId],
-    queryFn: () => listConsultations(patientId!),
+    queryFn: () => listConsultations(patientId!, { size: MAX_PAGE_SIZE }),
     enabled: !!patientId,
   });
 
@@ -70,7 +71,7 @@ export default function RemindersScreen() {
   );
   const upcomingConsultations = useMemo(() => {
     const now = Date.now();
-    return (consultationsQuery.data ?? [])
+    return pageContent(consultationsQuery.data)
       .filter(
         (c) =>
           (c.status === "SCHEDULED" || c.status === "IN_PROGRESS") &&
@@ -97,7 +98,6 @@ export default function RemindersScreen() {
     setTitle("");
     setNotes("");
     setTime("08:00");
-    setError(null);
   };
 
   const createTypeMutation = useMutation({
@@ -112,7 +112,7 @@ export default function RemindersScreen() {
       await invalidate();
       if (t.code !== "MEDICATION") setTypeId(t.id);
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const saveReminderMutation = useMutation({
@@ -133,8 +133,9 @@ export default function RemindersScreen() {
       resetForm();
       await invalidate();
       void syncLocalRemindersFromApi();
+      toast.success("Aviso salvo.");
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   if (!patientId) {
@@ -145,7 +146,11 @@ export default function RemindersScreen() {
       </SafeAreaView>
     );
   }
-  if (typesQuery.isLoading || remindersQuery.isLoading) return <Loading />;
+  if (typesQuery.isLoading || remindersQuery.isLoading) {
+    return (
+      <PageSkeleton variant="list" title="Lembretes" onBack={() => router.back()} />
+    );
+  }
 
   const careReminders = (remindersQuery.data ?? []).filter((r) => r.typeCode !== "MEDICATION");
 
@@ -161,8 +166,6 @@ export default function RemindersScreen() {
           label="Medicações prescritas (doses de hoje)"
           onPress={() => router.push("/(app)/medications-today")}
         />
-        <ErrorText>{error}</ErrorText>
-
         {upcomingConsultations.length > 0 ? (
           <>
             <Text style={styles.section}>Consultas médicas</Text>
@@ -290,11 +293,11 @@ export default function RemindersScreen() {
           label={saveReminderMutation.isPending ? "Salvando…" : "Salvar aviso"}
           onPress={() => {
             if (!title.trim()) {
-              setError("Informe um título.");
+              toast.error("Informe um título.");
               return;
             }
             if (!selectedType) {
-              setError("Escolha ou crie um tipo de aviso.");
+              toast.error("Escolha ou crie um tipo de aviso.");
               return;
             }
             saveReminderMutation.mutate();

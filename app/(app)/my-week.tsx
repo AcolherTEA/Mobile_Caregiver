@@ -5,7 +5,8 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getWeekSummary } from "../../src/api/diary";
-import { Button, Loading, PageHeading, SoftPanel } from "../../src/components/ui";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { Button, PageHeading, SoftPanel } from "../../src/components/ui";
 import { localDate } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
@@ -39,7 +40,11 @@ export default function MyWeekScreen() {
       </SafeAreaView>
     );
   }
-  if (weekQuery.isLoading) return <Loading />;
+  if (weekQuery.isLoading) {
+    return (
+      <PageSkeleton variant="cards" title="Minha semana" onBack={() => router.back()} />
+    );
+  }
 
   const w = weekQuery.data;
 

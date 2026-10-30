@@ -1,10 +1,11 @@
 import { apiFetch } from "./client";
+import { appendPageParams, type PageResponse } from "./pagination";
 import type {
   AdhocOutcome,
   ContinuityResponse,
   DiaryBoard,
   DiaryCalendar,
-  DiaryHistory,
+  DiaryHistoryItem,
   OutcomeCatalogItem,
   OutcomeMonitor,
 } from "./types";
@@ -17,23 +18,6 @@ export function listMonitors(patientId: string) {
   return apiFetch<OutcomeMonitor[]>(`/api/v1/patients/${patientId}/outcome-monitors`);
 }
 
-export function saveMonitors(
-  patientId: string,
-  monitors: Array<{
-    outcomeCode: string;
-    cadence: string;
-    weekday?: number | null;
-    dueDayOfMonth?: number | null;
-    dueTime?: string | null;
-    active: boolean;
-  }>,
-) {
-  return apiFetch<OutcomeMonitor[]>(`/api/v1/patients/${patientId}/outcome-monitors`, {
-    method: "PUT",
-    body: JSON.stringify({ monitors }),
-  });
-}
-
 export function getDiaryBoard(patientId: string, date?: string) {
   const q = date ? `?date=${encodeURIComponent(date)}` : "";
   return apiFetch<DiaryBoard>(`/api/v1/patients/${patientId}/diary${q}`);
@@ -41,14 +25,23 @@ export function getDiaryBoard(patientId: string, date?: string) {
 
 export function getDiaryHistory(
   patientId: string,
-  opts?: { from?: string; to?: string; outcomeCode?: string },
+  opts?: {
+    from?: string;
+    to?: string;
+    outcomeCode?: string;
+    page?: number;
+    size?: number;
+  },
 ) {
   const params = new URLSearchParams();
   if (opts?.from) params.set("from", opts.from);
   if (opts?.to) params.set("to", opts.to);
   if (opts?.outcomeCode) params.set("outcomeCode", opts.outcomeCode);
+  appendPageParams(params, opts?.page, opts?.size);
   const q = params.toString() ? `?${params}` : "";
-  return apiFetch<DiaryHistory>(`/api/v1/patients/${patientId}/diary/history${q}`);
+  return apiFetch<PageResponse<DiaryHistoryItem>>(
+    `/api/v1/patients/${patientId}/diary/history${q}`,
+  );
 }
 
 export function getDiaryCalendar(patientId: string, from?: string, to?: string) {

@@ -32,6 +32,8 @@ export default function AppLayout() {
         <Stack.Screen name="continuity" />
         <Stack.Screen name="adhoc" />
         <Stack.Screen name="notifications" />
+        <Stack.Screen name="updates" />
+        <Stack.Screen name="agenda" />
         <Stack.Screen name="crisis" />
         <Stack.Screen name="crisis-register" />
         <Stack.Screen name="incident" />

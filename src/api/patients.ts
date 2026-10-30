@@ -1,4 +1,5 @@
 import { apiFetch } from "./client";
+import { appendPageParams, type PageResponse } from "./pagination";
 import type {
   ClinicalCatalogItem,
   CreatePatientBody,
@@ -6,8 +7,11 @@ import type {
   UpdatePatientBody,
 } from "./types";
 
-export function listPatients() {
-  return apiFetch<PatientResponse[]>("/api/v1/patients");
+export function listPatients(params?: { page?: number; size?: number }) {
+  const search = new URLSearchParams();
+  appendPageParams(search, params?.page, params?.size);
+  const qs = search.toString();
+  return apiFetch<PageResponse<PatientResponse>>(`/api/v1/patients${qs ? `?${qs}` : ""}`);
 }
 
 export function getPatient(patientId: string) {

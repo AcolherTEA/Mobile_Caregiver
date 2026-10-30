@@ -34,6 +34,7 @@ import {
 import { type ThemeColors } from "../theme";
 import { useTheme } from "../theme/ThemeProvider";
 import { ConfirmModal } from "./ConfirmModal";
+import { useToast } from "./Toast";
 import { Button, ErrorText } from "./ui";
 
 type Props = {
@@ -65,11 +66,11 @@ export function LaudoManager({
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
+  const toast = useToast();
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [pendingDelete, setPendingDelete] = useState<AttachmentMeta | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["attachments", patientId, LAUDO_ENTITY_TYPE],
@@ -82,7 +83,7 @@ export function LaudoManager({
       uploadAttachment(patientId, file, LAUDO_ENTITY_TYPE, patientId),
     onSuccess: async (created) => {
       onPendingChange?.(null);
-      setActionError(null);
+      toast.success("Laudo enviado.");
       queryClient.setQueryData(
         ["attachments", patientId, LAUDO_ENTITY_TYPE],
         (prev: Awaited<ReturnType<typeof listAttachments>> | undefined) => {
@@ -95,13 +96,12 @@ export function LaudoManager({
         queryKey: ["attachments", patientId],
       });
     },
-    onError: (err) => setActionError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: string) => deleteAttachment(patientId, id),
     onSuccess: (_data, id) => {
-      setActionError(null);
       setPendingDelete(null);
       queryClient.setQueryData(
         ["attachments", patientId, LAUDO_ENTITY_TYPE],
@@ -110,9 +110,7 @@ export function LaudoManager({
       );
       void queryClient.invalidateQueries({ queryKey: ["attachments", patientId] });
     },
-    onError: (err) => {
-      setActionError(authErrorMessage(err));
-    },
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   const pickFile = async () => {
@@ -125,7 +123,7 @@ export function LaudoManager({
     const asset = picked.assets[0];
     const type = resolveUploadMime(asset.name, asset.mimeType);
     if (!isAllowedLaudoMime(type, asset.name)) {
-      setActionError("Envie apenas PDF, PNG ou JPEG.");
+      toast.error("Envie apenas PDF, PNG ou JPEG.");
       return;
     }
     const file: LaudoFile = { uri: asset.uri, name: asset.name, type };
@@ -143,7 +141,6 @@ export function LaudoManager({
 
   const viewAttachment = async (item: AttachmentMeta) => {
     setBusyId(item.id);
-    setActionError(null);
     try {
       const file = await fetchAttachmentBlob(patientId, item.id, item.originalName);
       if (isImageMime(file.contentType) || isImageMime(item.contentType)) {
@@ -159,12 +156,12 @@ export function LaudoManager({
         setTimeout(() => revokeAttachmentUrl(file.objectUrl), 120_000);
         return;
       }
-      setActionError(
+      toast.info(
         "Pré-visualização de PDF disponível no navegador. Use Baixar para salvar o arquivo.",
       );
       revokeAttachmentUrl(file.objectUrl);
     } catch (err) {
-      setActionError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -172,11 +169,10 @@ export function LaudoManager({
 
   const downloadAttachment = async (item: AttachmentMeta) => {
     setBusyId(item.id);
-    setActionError(null);
     try {
       await downloadAttachmentFile(patientId, item.id, item.originalName);
     } catch (err) {
-      setActionError(authErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setBusyId(null);
     }
@@ -191,7 +187,6 @@ export function LaudoManager({
         PDF, PNG ou JPEG. Opcional, mas recomendado se o diagnóstico estiver confirmado.
       </Text>
       <ErrorText>{listQuery.error ? authErrorMessage(listQuery.error) : null}</ErrorText>
-      <ErrorText>{actionError}</ErrorText>
 
       {pendingFile ? (
         <View style={styles.card}>
@@ -249,10 +244,7 @@ export function LaudoManager({
                     <Download size={18} color={colors.primary} />
                   </Pressable>
                   <Pressable
-                    onPress={() => {
-                      setActionError(null);
-                      setPendingDelete(f);
-                    }}
+                    onPress={() => setPendingDelete(f)}
                     hitSlop={8}
                     style={styles.iconBtn}
                     accessibilityRole="button"

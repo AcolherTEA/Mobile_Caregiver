@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getDiaryBoard, listMonitors } from "../../../src/api/diary";
 import { DateBadge } from "../../../src/components/DateBadge";
+import { PageSkeleton } from "../../../src/components/Skeleton";
 import { Button, SoftPanel } from "../../../src/components/ui";
 import { fillKind, fillStatusStyleFor, type FillKind } from "../../../src/outcomeVisuals";
 import { usePatientStore } from "../../../src/stores/patientStore";
@@ -75,6 +76,14 @@ export default function DailyScreen() {
         <Text style={styles.h2}>Registro diário</Text>
         <Text style={styles.sub}>Escolha uma criança primeiro.</Text>
         <Button label="Crianças" onPress={() => router.push("/(app)/children")} />
+      </SafeAreaView>
+    );
+  }
+
+  if (diaryQuery.isLoading || monitorsQuery.isLoading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <PageSkeleton variant="cards" />
       </SafeAreaView>
     );
   }
@@ -161,10 +170,11 @@ export default function DailyScreen() {
         {!tiles.length ? (
           <SoftPanel style={{ marginTop: 12 }}>
             <Text style={styles.sub}>
-              Ainda não há assuntos para acompanhar. Escolha o que faz sentido no dia a dia.
+              Ainda não há assuntos periódicos para acompanhar. O médico define o plano na equipe
+              de cuidado.
             </Text>
             <Button
-              label="Escolher o que acompanhar"
+              label="Ver o que acompanhar"
               secondary
               onPress={() => router.push("/(app)/tracking")}
             />

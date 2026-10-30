@@ -8,13 +8,13 @@ import { authErrorMessage } from "../../src/api/auth";
 import { getPatient, updatePatient } from "../../src/api/patients";
 import type { AutismSupportLevel, PatientSex } from "../../src/api/types";
 import { LaudoManager } from "../../src/components/LaudoManager";
+import { PageSkeleton } from "../../src/components/Skeleton";
+import { useToast } from "../../src/components/Toast";
 import {
   Button,
   DateField,
-  ErrorText,
   Field,
   KeyboardForm,
-  Loading,
   MunicipalityFields,
   Muted,
   OptionSelect,
@@ -54,6 +54,7 @@ export default function ChildProfileScreen() {
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
   const patientId = paramId || selectedId;
+  const toast = useToast();
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<Tab>("dados");
@@ -69,7 +70,6 @@ export default function ChildProfileScreen() {
   const [diagnosisConfirmed, setDiagnosisConfirmed] = useState(false);
   const [diagnosisDate, setDiagnosisDate] = useState("");
   const [supportLevel, setSupportLevel] = useState<AutismSupportLevel>("NOT_INFORMED");
-  const [error, setError] = useState<string | null>(null);
 
   const patientQuery = useQuery({
     queryKey: ["patient", patientId],
@@ -151,9 +151,9 @@ export default function ChildProfileScreen() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["patients"] });
       await queryClient.invalidateQueries({ queryKey: ["patient", patientId] });
-      setError(null);
+      toast.success("Ficha salva.");
     },
-    onError: (err) => setError(authErrorMessage(err)),
+    onError: (err) => toast.error(authErrorMessage(err)),
   });
 
   if (!patientId) {
@@ -166,7 +166,15 @@ export default function ChildProfileScreen() {
     );
   }
 
-  if (patientQuery.isLoading) return <Loading />;
+  if (patientQuery.isLoading) {
+    return (
+      <PageSkeleton
+        variant="form"
+        title="Ficha da criança"
+        onBack={() => router.back()}
+      />
+    );
+  }
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "dados", label: "Dados" },
@@ -204,8 +212,6 @@ export default function ChildProfileScreen() {
           })}
         </View>
 
-        <ErrorText>{error}</ErrorText>
-
         {tab === "dados" ? (
           <View style={styles.panel}>
             <Field label="Nome completo" value={fullName} onChangeText={setFullName} />
@@ -236,10 +242,7 @@ export default function ChildProfileScreen() {
             <Field label="Observações" value={notes} onChangeText={setNotes} />
             <Button
               label={saveMutation.isPending ? "Salvando…" : "Salvar dados"}
-              onPress={() => {
-                setError(null);
-                saveMutation.mutate();
-              }}
+              onPress={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
             />
           </View>
@@ -281,10 +284,7 @@ export default function ChildProfileScreen() {
             />
             <Button
               label={saveMutation.isPending ? "Salvando…" : "Salvar clínico"}
-              onPress={() => {
-                setError(null);
-                saveMutation.mutate();
-              }}
+              onPress={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
             />
           </View>
