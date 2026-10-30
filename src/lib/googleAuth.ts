@@ -21,7 +21,7 @@ export function googleWebRedirect(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
     return `${window.location.origin}/google-callback`;
   }
-  return "http://localhost:8081/google-callback";
+  return "http://localhost:8082/google-callback";
 }
 
 export function mapGoogleCallbackError(code: string | undefined): string {

@@ -7,7 +7,7 @@ import {
   getNotificationPreferences,
   updateNotificationPreferences,
 } from "../../src/api/notificationsApi";
-import { Button, Field, OptionSelect, PageHeading, SoftPanel } from "../../src/components/ui";
+import { Button, OptionSelect, PageHeading, SoftPanel } from "../../src/components/ui";
 import {
   registerPushTokenWithApi,
   syncLocalRemindersFromApi,
@@ -40,8 +40,6 @@ export default function ReminderSettingsScreen() {
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [channel, setChannel] = useState<ChannelPref>("PUSH");
-  const [quietStart, setQuietStart] = useState("22:00");
-  const [quietEnd, setQuietEnd] = useState("07:00");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -53,8 +51,6 @@ export default function ReminderSettingsScreen() {
         const prefs = await getNotificationPreferences();
         if (!alive) return;
         setChannel(toChannelPref(prefs.pushEnabled, prefs.emailEnabled));
-        if (prefs.quietHoursStart) setQuietStart(prefs.quietHoursStart);
-        if (prefs.quietHoursEnd) setQuietEnd(prefs.quietHoursEnd);
       } catch {
         if (alive) setMsg("Não foi possível carregar preferências. Usando padrões.");
       } finally {
@@ -73,8 +69,8 @@ export default function ReminderSettingsScreen() {
       const channels = fromChannelPref(channel);
       await updateNotificationPreferences({
         ...channels,
-        quietHoursStart: quietStart,
-        quietHoursEnd: quietEnd,
+        quietHoursStart: null,
+        quietHoursEnd: null,
       });
       const push = channels.pushEnabled
         ? await registerPushTokenWithApi()
@@ -97,8 +93,8 @@ export default function ReminderSettingsScreen() {
       />
       <SoftPanel>
         <Text style={styles.hint}>
-          Push é o padrão. Escolha também e-mail ou ambos. Horário de silêncio evita disparos nesse
-          intervalo. Lembretes locais de medicação e diário continuam neste aparelho.
+          Push é o padrão. Escolha também e-mail ou ambos. Lembretes de medicação e diário podem
+          chegar a qualquer hora do dia.
         </Text>
       </SoftPanel>
 
@@ -114,8 +110,6 @@ export default function ReminderSettingsScreen() {
         ]}
       />
 
-      <Field label="Silêncio a partir de (HH:mm)" value={quietStart} onChangeText={setQuietStart} />
-      <Field label="Silêncio até (HH:mm)" value={quietEnd} onChangeText={setQuietEnd} />
       {msg ? <Text style={styles.msg}>{msg}</Text> : null}
       <View style={{ marginTop: 20, gap: 10 }}>
         <Button

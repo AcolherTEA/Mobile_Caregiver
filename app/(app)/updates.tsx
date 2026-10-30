@@ -13,6 +13,7 @@ import {
   type CaregiverUpdate,
 } from "../../src/api/updates";
 import { PageSkeleton } from "../../src/components/Skeleton";
+import { UnreadDot } from "../../src/components/UnreadDot";
 import { Card, ErrorText, Muted, PageHeading } from "../../src/components/ui";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -42,7 +43,6 @@ export default function UpdatesScreen() {
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ patientId?: string }>();
   const patientId = typeof params.patientId === "string" ? params.patientId : undefined;
-  const markedOnOpen = useRef(false);
 
   const query = useQuery({
     queryKey: ["caregiver-updates", patientId ?? "all"],
@@ -64,24 +64,16 @@ export default function UpdatesScreen() {
     },
   });
 
+  const markSeenRef = useRef(markSeen.mutate);
+  markSeenRef.current = markSeen.mutate;
+
+  // Marca como vistas só ao sair da tela (voltar), para o ponto vermelho aparecer enquanto lê.
   useFocusEffect(
     useCallback(() => {
-      markedOnOpen.current = false;
       return () => {
-        markedOnOpen.current = false;
+        markSeenRef.current();
       };
     }, [patientId]),
-  );
-
-  // Ao abrir a lista, já considera visualizado (sem precisar tocar em cada item).
-  useFocusEffect(
-    useCallback(() => {
-      if (markedOnOpen.current) return;
-      if (query.isLoading || query.isFetching) return;
-      markedOnOpen.current = true;
-      markSeen.mutate();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [patientId, query.isLoading, query.isFetching, query.dataUpdatedAt]),
   );
 
   const sections = useMemo(() => {
@@ -125,7 +117,10 @@ export default function UpdatesScreen() {
           renderItem={({ item }) => (
             <View style={styles.itemWrap}>
               <Card style={styles.card}>
-                <Text style={styles.kind}>{friendlyUpdateType(item.type)}</Text>
+                <View style={styles.cardHeader}>
+                  <Text style={styles.kind}>{friendlyUpdateType(item.type)}</Text>
+                  <UnreadDot visible={item.unread} style={styles.unreadDot} />
+                </View>
                 <Text style={styles.title}>{item.title}</Text>
                 {item.body ? <Text style={styles.body}>{item.body}</Text> : null}
                 <Text style={styles.meta}>{formatWhen(item.createdAt)}</Text>
@@ -153,7 +148,15 @@ function makeStyles(c: ThemeColors) {
     sectionGap: { height: space.sm },
     itemWrap: { marginBottom: space.sm },
     card: { gap: 6 },
+    cardHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    unreadDot: { flexShrink: 0 },
     kind: {
+      flex: 1,
       fontSize: 11,
       fontWeight: "700",
       color: c.muted,
