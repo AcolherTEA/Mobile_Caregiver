@@ -146,13 +146,22 @@ function buildIntervalSlots(
   return slots;
 }
 
+function adminBelongsToDay(admin: Administration, dayKey: string) {
+  const iso = admin.plannedAt || admin.administeredAt;
+  if (!iso) return false;
+  return fortalezaDateKey(iso) === dayKey;
+}
+
 export function buildDaySlots(
   med: Medication,
   admins: Administration[],
   today: string,
 ): DayDoseSlot[] {
   const nowMin = today === localDate() ? nowMinutesFortaleza() : 24 * 60;
-  const dayAdmins = admins.filter((a) => a.medicationId === med.id);
+  // Não misturar administrações de outros dias (plannedTimeId se repete no calendário).
+  const dayAdmins = admins.filter(
+    (a) => a.medicationId === med.id && adminBelongsToDay(a, today),
+  );
 
   if (med.scheduleMode === "EVERY_N_HOURS") {
     return buildIntervalSlots(med, dayAdmins, today, nowMin);
