@@ -152,11 +152,33 @@ function adminBelongsToDay(admin: Administration, dayKey: string) {
   return fortalezaDateKey(iso) === dayKey;
 }
 
+/** Janela do curso em relação a `dayKey` (yyyy-mm-dd Fortaleza). */
+export function courseWindowForDay(
+  med: Medication,
+  dayKey: string,
+): "ok" | "not_started" | "ended" {
+  if (med.startsAt) {
+    const startDay = fortalezaDateKey(med.startsAt);
+    if (startDay && dayKey < startDay) return "not_started";
+  }
+  const hasFixedEnd =
+    med.courseType === "FIXED_DAYS" || (med.endsAt != null && med.endsAt !== "");
+  if (hasFixedEnd && med.endsAt) {
+    const endDay = fortalezaDateKey(med.endsAt);
+    // endsAt é exclusivo (início do dia após o último dia de dose).
+    if (endDay && dayKey >= endDay) return "ended";
+  }
+  return "ok";
+}
+
 export function buildDaySlots(
   med: Medication,
   admins: Administration[],
   today: string,
 ): DayDoseSlot[] {
+  if (courseWindowForDay(med, today) !== "ok") {
+    return [];
+  }
   const nowMin = today === localDate() ? nowMinutesFortaleza() : 24 * 60;
   // Não misturar administrações de outros dias (plannedTimeId se repete no calendário).
   const dayAdmins = admins.filter(

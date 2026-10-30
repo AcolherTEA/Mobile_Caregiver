@@ -27,25 +27,27 @@ async function refreshAccessToken(): Promise<string> {
   if (!session?.refreshToken) {
     return "";
   }
-  refreshing ??= fetch(`${getApiBaseUrl()}${REFRESH_PATH}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: session.refreshToken }),
-  })
-    .then(async (response) => {
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          useAuthStore.getState().clearSession();
-        }
-        return "";
-      }
-      const data = (await response.json()) as AuthTokensResponse;
-      useAuthStore.getState().setSessionFromResponse(data);
-      return data.accessToken;
+  if (!refreshing) {
+    refreshing = fetch(`${getApiBaseUrl()}${REFRESH_PATH}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
     })
-    .finally(() => {
-      refreshing = null;
-    });
+      .then(async (response): Promise<string> => {
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403) {
+            useAuthStore.getState().clearSession();
+          }
+          return "";
+        }
+        const data = (await response.json()) as AuthTokensResponse;
+        useAuthStore.getState().setSessionFromResponse(data);
+        return data.accessToken ?? "";
+      })
+      .finally(() => {
+        refreshing = null;
+      });
+  }
   return refreshing;
 }
 

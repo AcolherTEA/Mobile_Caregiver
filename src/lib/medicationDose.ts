@@ -1,4 +1,5 @@
 import type { DoseUnit } from "../api/types";
+import { fortalezaDateKey } from "./agendaCalendar";
 
 export const DOSE_UNITS: Array<{ code: DoseUnit; label: string }> = [
   { code: "ML", label: "ml" },
@@ -20,6 +21,26 @@ export function unitLabel(code?: DoseUnit | null) {
 }
 
 /** Exibe "3 gotas" mesmo quando a API guarda dose="3" e doseUnit="DROP". */
+/** Curso contínuo ou “até DD/MM” (calendário Fortaleza). */
+export function formatMedicationCourse(med: {
+  courseType?: string | null;
+  durationDays?: number | null;
+  endsAt?: string | null;
+}): string {
+  if (med.courseType === "FIXED_DAYS") {
+    if (med.endsAt) {
+      const day = fortalezaDateKey(med.endsAt);
+      const [, m, d] = day.split("-");
+      const until = d && m ? `${d}/${m}` : day;
+      return med.durationDays
+        ? `${med.durationDays} dias · até ${until}`
+        : `até ${until}`;
+    }
+    if (med.durationDays) return `${med.durationDays} dias`;
+  }
+  return "Uso contínuo";
+}
+
 export function formatMedicationDose(
   dose?: string | null,
   doseUnit?: DoseUnit | null,

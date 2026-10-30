@@ -20,11 +20,15 @@ import { authErrorMessage } from "../../src/api/auth";
 import { localDate } from "../../src/local/careData";
 import {
   buildDaySlots,
+  courseWindowForDay,
   doseStatusLabel,
   nextOpenSlot,
   type DayDoseStatus,
 } from "../../src/lib/medicationDaySlots";
-import { formatMedicationDose } from "../../src/lib/medicationDose";
+import {
+  formatMedicationCourse,
+  formatMedicationDose,
+} from "../../src/lib/medicationDose";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -102,6 +106,7 @@ export default function MedicationsTodayScreen() {
           </SoftPanel>
         ) : (
           activeMeds.map((med) => {
+            const courseWindow = courseWindowForDay(med, today);
             const slots = buildDaySlots(med, pageContent(adminsQuery.data), today);
             const next = nextOpenSlot(slots);
             const doseLabel = formatMedicationDose(med.dose, med.doseUnit);
@@ -120,11 +125,22 @@ export default function MedicationsTodayScreen() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.medName}>{med.name}</Text>
                     {doseLabel ? <Text style={styles.medDose}>{doseLabel}</Text> : null}
+                    <Text style={styles.medDose}>{formatMedicationCourse(med)}</Text>
                   </View>
                 </View>
 
                 <View style={styles.nextRow}>
-                  {next ? (
+                  {courseWindow === "not_started" ? (
+                    <>
+                      <AlertCircle size={16} color={colors.muted} />
+                      <Text style={styles.nextText}>Curso ainda não iniciado</Text>
+                    </>
+                  ) : courseWindow === "ended" ? (
+                    <>
+                      <AlertCircle size={16} color={colors.muted} />
+                      <Text style={styles.nextText}>Curso encerrado</Text>
+                    </>
+                  ) : next ? (
                     <>
                       <Clock3
                         size={16}

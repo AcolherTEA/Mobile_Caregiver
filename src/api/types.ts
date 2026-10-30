@@ -340,6 +340,8 @@ export type MedicationTime = {
   periodOfDay?: PeriodOfDay | null;
 };
 
+export type MedicationCourseType = "CONTINUOUS" | "FIXED_DAYS";
+
 export type Medication = {
   id: string;
   name: string;
@@ -347,6 +349,10 @@ export type Medication = {
   doseUnit?: DoseUnit | null;
   notes?: string | null;
   active: boolean;
+  courseType?: MedicationCourseType | null;
+  durationDays?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
   scheduleMode?: MedicationScheduleMode;
   timesPerDay?: number | null;
   intervalHours?: number | null;
