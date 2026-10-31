@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { router } from "expo-router";
 import { Lock } from "lucide-react-native";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
-  Easing,
+  cancelAnimation,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,50 +15,59 @@ import { Logo } from "../../src/components/Logo";
 import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { Button } from "../../src/components/ui";
+import {
+  WELCOME_ENTRANCE as T,
+  useWelcomeMotion,
+  welcomeEaseOut,
+} from "../../src/components/welcomeEntrance";
 import { radius, space, type ThemeColors } from "../../src/theme";
 import { nunito } from "../../src/theme/nunito";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
-function useReduceMotion() {
-  const [reduceMotion, setReduceMotion] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (mounted) setReduceMotion(v);
-    });
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-  return reduceMotion;
-}
-
 function EntranceBlock({
   delayMs,
-  reduceMotion,
+  durationMs,
+  play,
+  showFinal,
+  waiting,
   style,
   children,
 }: {
   delayMs: number;
-  reduceMotion: boolean;
+  durationMs: number;
+  play: boolean;
+  showFinal: boolean;
+  waiting: boolean;
   style?: object;
   children: ReactNode;
 }) {
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  const progress = useSharedValue(showFinal ? 1 : 0);
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (waiting) {
+      progress.value = 0;
+      return;
+    }
+    if (showFinal) {
+      cancelAnimation(progress);
       progress.value = 1;
       return;
     }
+    if (!play) return;
+
     progress.value = 0;
-    progress.value = withDelay(
-      delayMs,
-      withTiming(1, { duration: 800, easing: Easing.out(Easing.ease) }),
-    );
-  }, [delayMs, progress, reduceMotion]);
+    const timer = setTimeout(() => {
+      progress.value = withTiming(1, {
+        duration: durationMs,
+        easing: welcomeEaseOut,
+      });
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(progress);
+    };
+  }, [delayMs, durationMs, play, progress, showFinal, waiting]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -72,7 +80,9 @@ function EntranceBlock({
 export default function WelcomeScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const reduceMotion = useReduceMotion();
+  const motion = useWelcomeMotion(true);
+  const showFinal = motion.ready && motion.reduceMotion;
+  const waiting = !motion.ready;
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -82,14 +92,28 @@ export default function WelcomeScreen() {
         <ThemeToggle compact />
       </View>
       <View style={styles.center}>
-        <Logo large wordmark entrance />
-        <EntranceBlock delayMs={1600} reduceMotion={reduceMotion} style={styles.copyBlock}>
+        <Logo large wordmark entrance motion={motion} />
+        <EntranceBlock
+          delayMs={T.copyDelay}
+          durationMs={T.copyDuration}
+          play={motion.play}
+          showFinal={showFinal}
+          waiting={waiting}
+          style={styles.copyBlock}
+        >
           <Text style={styles.title}>Cuidar fica mais leve junto</Text>
           <Text style={styles.sub}>cuidar é lembrar.</Text>
           <View style={styles.rule} />
         </EntranceBlock>
       </View>
-      <EntranceBlock delayMs={1900} reduceMotion={reduceMotion} style={styles.footer}>
+      <EntranceBlock
+        delayMs={T.actionsDelay}
+        durationMs={T.actionsDuration}
+        play={motion.play}
+        showFinal={showFinal}
+        waiting={waiting}
+        style={styles.footer}
+      >
         <Button label="Começar" onPress={() => router.push("/(auth)/signup")} />
         <Button label="Já tenho conta" secondary onPress={() => router.push("/(auth)/login")} />
         <View style={styles.captionRow}>
@@ -123,7 +147,6 @@ function makeStyles(c: ThemeColors) {
       justifyContent: "center",
       alignItems: "center",
       paddingHorizontal: 15,
-      // Empurra o bloco marca+textos para o meio visual (HTML: margin-top 40).
       marginTop: 40,
       overflow: "visible",
       zIndex: 1,
@@ -149,7 +172,7 @@ function makeStyles(c: ThemeColors) {
       lineHeight: 22,
       textAlign: "center",
       fontWeight: "300",
-      letterSpacing: 0.4,
+      letterSpacing: 0.48,
     },
     rule: {
       width: 32,

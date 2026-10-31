@@ -1,21 +1,29 @@
-import { useEffect, useId, useState } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
+import { useEffect, useId } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
-  Easing,
+  cancelAnimation,
   interpolate,
+  type SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { nunito } from "../theme/nunito";
 import { useTheme } from "../theme/ThemeProvider";
+import {
+  WELCOME_ENTRANCE as T,
+  welcomeDrawEase,
+  welcomeEaseOut,
+  welcomeInOut,
+  useWelcomeMotion,
+} from "./welcomeEntrance";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const SMILE_LEN = 100;
 
@@ -86,53 +94,79 @@ function sampleSag(t: number): number {
   return 1.02 + (1 - 1.02) * ((t - 0.9) / 0.1);
 }
 
-/** Marca da welcome — igual ao SVG do HTML (sorriso + peça, sem bolinhas nas pontas). */
+/**
+ * Marca da welcome: sorriso côncavo + bolinhas (exceção vs HTML) + peça do HTML.
+ * Bolinhas só no fim do traço.
+ */
 function HeroLogoMark({
   size,
-  entrance,
-  reduceMotion,
+  play,
+  showFinal,
 }: {
   size: number;
-  entrance: boolean;
-  reduceMotion: boolean;
+  play: boolean;
+  /** Preferência conhecida e sem animação — estado final. */
+  showFinal: boolean;
 }) {
   const { colors, isDark } = useTheme();
   const accent = isDark ? colors.primary : "#0b8f8f";
-  const draw = useSharedValue(entrance && !reduceMotion ? 0 : 1);
-  const jump = useSharedValue(entrance && !reduceMotion ? 0 : 1);
+  const draw = useSharedValue(showFinal ? 1 : 0);
+  const jump = useSharedValue(showFinal ? 1 : 0);
 
   useEffect(() => {
-    if (!entrance || reduceMotion) {
+    if (showFinal) {
+      cancelAnimation(draw);
+      cancelAnimation(jump);
       draw.value = 1;
       jump.value = 1;
       return;
     }
+    if (!play) {
+      draw.value = 0;
+      jump.value = 0;
+      return;
+    }
     draw.value = 0;
     jump.value = 0;
-    draw.value = withDelay(
-      1300,
-      withTiming(1, { duration: 1000, easing: Easing.bezier(0.6, 0, 0.3, 1) }),
-    );
-    jump.value = withDelay(
-      2300,
-      withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
-    );
-  }, [draw, entrance, jump, reduceMotion]);
+    const tDraw = setTimeout(() => {
+      draw.value = withTiming(1, {
+        duration: T.smileDrawDuration,
+        easing: welcomeDrawEase,
+      });
+    }, T.smileDrawDelay);
+    const tJump = setTimeout(() => {
+      jump.value = withTiming(1, {
+        duration: T.smileJumpDuration,
+        easing: welcomeInOut,
+      });
+    }, T.smileJumpDelay);
+    return () => {
+      clearTimeout(tDraw);
+      clearTimeout(tJump);
+      cancelAnimation(draw);
+      cancelAnimation(jump);
+    };
+  }, [draw, jump, play, showFinal]);
+
+  const smileD = "M4 26 A28 34 0 0 0 60 26";
+  const smileOrigin = { x: 32, y: 26 };
 
   const smileProps = useAnimatedProps(() => {
     const sag = jump.value > 0 ? sampleSag(jump.value) : 1;
-    // Só aparece quando o traço começa de verdade — evita “pontinhas” soltas.
     const visible = draw.value > 0.02 ? 1 : 0;
     return {
       strokeDashoffset: SMILE_LEN * (1 - draw.value),
       opacity: visible,
-      transform: `translate(32 28) scale(1 ${sag}) translate(-32 -28)`,
+      transform: `translate(${smileOrigin.x} ${smileOrigin.y}) scale(1 ${sag}) translate(${-smileOrigin.x} ${-smileOrigin.y})`,
     };
   });
 
+  const dotsProps = useAnimatedProps(() => ({
+    opacity: interpolate(draw.value, [0.85, 1], [0, 1], "clamp"),
+  }));
+
   const pieceProps = useAnimatedProps(() => {
     const j = sampleJump(jump.value);
-    // HTML: translate(32 27) → jump → translate(-18.6 -15) scale(.3)
     return {
       opacity: j.o,
       transform: `translate(32 27) translate(0 ${j.ty}) scale(${j.sx} ${j.sy}) translate(-18.6 -15) scale(0.3)`,
@@ -149,13 +183,15 @@ function HeroLogoMark({
         style={{ overflow: "visible" }}
       >
         <AnimatedPath
-          d="M2 28a30 30 0 0 0 60 0"
+          d={smileD}
           stroke={accent}
           strokeWidth="6"
           strokeLinecap="round"
           strokeDasharray={`${SMILE_LEN} ${SMILE_LEN}`}
           animatedProps={smileProps}
         />
+        <AnimatedCircle cx="4" cy="26" r="3.5" fill={accent} animatedProps={dotsProps} />
+        <AnimatedCircle cx="60" cy="26" r="3.5" fill={accent} animatedProps={dotsProps} />
         <AnimatedG animatedProps={pieceProps}>
           <Path d={HERO_PIECE_D} fill={accent} />
         </AnimatedG>
@@ -206,82 +242,21 @@ function AppLogoMark({ size }: { size: number }) {
   );
 }
 
-function TeaLetters({
-  color,
-  fontSize,
-  lineHeight,
-  entrance,
-  reduceMotion,
-}: {
-  color: string;
-  fontSize: number;
-  lineHeight: number;
-  entrance: boolean;
-  reduceMotion: boolean;
-}) {
-  const letters = ["T", "E", "A"] as const;
-  // HTML: letter-spacing .06em — compactas, mas entram uma a uma.
-  const tracking = fontSize * 0.06;
-  return (
-    <View style={styles.teaRow}>
-      {letters.map((ch, i) => {
-        const delayMs = 600 + i * 140;
-        return (
-          <TeaLetter
-            key={ch}
-            ch={ch}
-            delayMs={delayMs}
-            color={color}
-            fontSize={fontSize}
-            lineHeight={lineHeight}
-            tracking={tracking}
-            entrance={entrance}
-            reduceMotion={reduceMotion}
-          />
-        );
-      })}
-    </View>
-  );
-}
-
-function TeaLetter({
+function TeaLetterView({
   ch,
-  delayMs,
+  progress,
   color,
   fontSize,
   lineHeight,
   tracking,
-  entrance,
-  reduceMotion,
 }: {
   ch: string;
-  delayMs: number;
+  progress: SharedValue<number>;
   color: string;
   fontSize: number;
   lineHeight: number;
   tracking: number;
-  entrance: boolean;
-  reduceMotion: boolean;
 }) {
-  const play = entrance && !reduceMotion;
-  const progress = useSharedValue(play ? 0 : 1);
-
-  useEffect(() => {
-    if (!play) {
-      progress.value = 1;
-      return;
-    }
-    // Garante estado inicial invisível antes do delay (web às vezes “pula” o shared value).
-    progress.value = 0;
-    const handle = requestAnimationFrame(() => {
-      progress.value = withDelay(
-        delayMs,
-        withTiming(1, { duration: 450, easing: Easing.out(Easing.ease) }),
-      );
-    });
-    return () => cancelAnimationFrame(handle);
-  }, [delayMs, play, progress]);
-
   const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [
@@ -309,51 +284,132 @@ function TeaLetter({
   );
 }
 
+/** TEA: setTimeout + withTiming (estável no web); só dispara com play. */
+function TeaLetters({
+  color,
+  fontSize,
+  lineHeight,
+  play,
+  showFinal,
+}: {
+  color: string;
+  fontSize: number;
+  lineHeight: number;
+  play: boolean;
+  showFinal: boolean;
+}) {
+  const letters = ["T", "E", "A"] as const;
+  const tracking = fontSize * 0.06;
+  const tProgress = useSharedValue(showFinal ? 1 : 0);
+  const eProgress = useSharedValue(showFinal ? 1 : 0);
+  const aProgress = useSharedValue(showFinal ? 1 : 0);
+  const progresses = [tProgress, eProgress, aProgress];
+
+  useEffect(() => {
+    if (showFinal) {
+      progresses.forEach((p) => {
+        cancelAnimation(p);
+        p.value = 1;
+      });
+      return;
+    }
+    if (!play) {
+      progresses.forEach((p) => {
+        cancelAnimation(p);
+        p.value = 0;
+      });
+      return;
+    }
+
+    progresses.forEach((p) => {
+      cancelAnimation(p);
+      p.value = 0;
+    });
+
+    const timers = letters.map((_, i) =>
+      setTimeout(() => {
+        progresses[i].value = withTiming(1, {
+          duration: T.teaDuration,
+          easing: welcomeEaseOut,
+        });
+      }, T.teaBaseDelay + i * T.teaStagger),
+    );
+
+    return () => {
+      timers.forEach(clearTimeout);
+      progresses.forEach((p) => cancelAnimation(p));
+    };
+    // progresses estáveis (shared values)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play, showFinal]);
+
+  return (
+    <View style={styles.teaRow}>
+      {letters.map((ch, i) => (
+        <TeaLetterView
+          key={ch}
+          ch={ch}
+          progress={progresses[i]}
+          color={color}
+          fontSize={fontSize}
+          lineHeight={lineHeight}
+          tracking={tracking}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** Ícone só, ou marca horizontal (ícone + Acolher / TEA) como na identidade. */
 export function Logo({
   large = false,
   size,
   wordmark = false,
   entrance = false,
+  /** Motion gate compartilhado com a welcome (evita dessincronizar). */
+  motion,
 }: {
   large?: boolean;
   size?: number;
   wordmark?: boolean;
   /** Animação de abertura (welcome). */
   entrance?: boolean;
+  motion?: ReturnType<typeof useWelcomeMotion>;
 }) {
   const { colors } = useTheme();
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const localMotion = useWelcomeMotion(entrance && !motion);
+  const { ready, reduceMotion, play } = motion ?? localMotion;
+  const showFinal = entrance && ready && reduceMotion;
+  const waiting = entrance && !ready;
+
   const hero = large && wordmark;
-  // Welcome/hero: 104 / 58 / 38 — HTML de referência.
   const dim = size ?? (hero ? 104 : large ? 114 : wordmark ? 40 : 48);
   const acolherSize = hero ? 58 : large ? 44 : 34;
   const teaSize = hero ? 38 : large ? 36 : 28;
-  const acolherProgress = useSharedValue(entrance && !reduceMotion ? 0 : 1);
+  const acolherProgress = useSharedValue(showFinal || !entrance ? 1 : 0);
 
   useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (mounted) setReduceMotion(v);
-    });
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!entrance || !wordmark || reduceMotion) {
+    if (!entrance) {
       acolherProgress.value = 1;
       return;
     }
+    if (waiting) {
+      acolherProgress.value = 0;
+      return;
+    }
+    if (showFinal) {
+      cancelAnimation(acolherProgress);
+      acolherProgress.value = 1;
+      return;
+    }
+    if (!play) return;
     acolherProgress.value = 0;
     acolherProgress.value = withTiming(1, {
-      duration: 700,
-      easing: Easing.out(Easing.ease),
+      duration: T.acolherDuration,
+      easing: welcomeEaseOut,
     });
-  }, [acolherProgress, entrance, reduceMotion, wordmark]);
+    return () => cancelAnimation(acolherProgress);
+  }, [acolherProgress, entrance, play, showFinal, waiting]);
 
   const acolherStyle = useAnimatedStyle(() => ({
     opacity: acolherProgress.value,
@@ -375,7 +431,7 @@ export function Logo({
       accessibilityRole="image"
     >
       {hero ? (
-        <HeroLogoMark size={dim} entrance={entrance} reduceMotion={reduceMotion} />
+        <HeroLogoMark size={dim} play={play} showFinal={showFinal} />
       ) : (
         <AppLogoMark size={dim} />
       )}
@@ -399,8 +455,8 @@ export function Logo({
           color={colors.primary}
           fontSize={teaSize}
           lineHeight={teaSize + (hero ? 2 : 4)}
-          entrance={entrance}
-          reduceMotion={reduceMotion}
+          play={play}
+          showFinal={showFinal}
         />
       </View>
     </View>
