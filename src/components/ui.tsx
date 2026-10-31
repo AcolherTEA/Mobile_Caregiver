@@ -43,6 +43,7 @@ import {
   type SoftToneMap,
   type ThemeColors,
 } from "../theme";
+import { nunito } from "../theme/nunito";
 
 export type SelectOption<T extends string = string> = {
   value: T;
@@ -59,6 +60,7 @@ function makeStyles(c: ThemeColors) {
       paddingTop: space.screenTop,
     },
     title: {
+      fontFamily: nunito.bold,
       fontSize: font.title,
       fontWeight: "700",
       color: c.text,
@@ -66,17 +68,20 @@ function makeStyles(c: ThemeColors) {
       lineHeight: 30,
     },
     h2: {
+      fontFamily: nunito.bold,
       fontSize: font.h2,
       fontWeight: "700",
       color: c.text,
       letterSpacing: -0.5,
     },
     muted: {
+      fontFamily: nunito.regular,
       fontSize: font.body,
       color: c.muted,
       lineHeight: 18,
     },
     eyebrow: {
+      fontFamily: nunito.bold,
       textTransform: "uppercase",
       fontSize: 12,
       letterSpacing: 0.8,
@@ -118,16 +123,19 @@ function makeStyles(c: ThemeColors) {
       borderColor: c.borderStrong,
     },
     buttonText: {
+      fontFamily: nunito.bold,
       color: c.onPrimary,
       fontWeight: "700",
       fontSize: 15,
     },
     buttonTextSecondary: {
+      fontFamily: nunito.semibold,
       color: c.textStrong,
       fontWeight: "600",
     },
     field: { gap: 8, marginTop: 16 },
     label: {
+      fontFamily: nunito.semibold,
       fontSize: 13,
       color: c.muted,
       fontWeight: "600",
@@ -138,6 +146,7 @@ function makeStyles(c: ThemeColors) {
       overflow: "visible",
     },
     input: {
+      fontFamily: nunito.regular,
       backgroundColor: c.inputBg,
       borderWidth: 1.5,
       borderColor: c.inputBorder,

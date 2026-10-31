@@ -201,7 +201,8 @@ export const radius = {
 } as const;
 
 export const font = {
-  family: "Segoe UI",
+  /** Família arredondada do app (ver `theme/nunito.ts`). */
+  family: "Nunito_400Regular",
   title: 22,
   h2: 18,
   h3: 14,

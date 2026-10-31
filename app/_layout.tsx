@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -13,6 +14,12 @@ import {
 } from "../src/lib/notifications";
 import { useAuthStore } from "../src/stores/authStore";
 import { useBiometricStore } from "../src/stores/biometricStore";
+import {
+  applyNunitoOnWeb,
+  installNunitoDefaults,
+  nunito,
+  useNunitoFonts,
+} from "../src/theme/nunito";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
 
 const queryClient = new QueryClient({
@@ -64,7 +71,11 @@ function RootNavigation() {
           screenOptions={{
             headerStyle: { backgroundColor: colors.bg },
             headerTintColor: colors.primaryDark,
-            headerTitleStyle: { color: colors.text, fontWeight: "700" },
+            headerTitleStyle: {
+              color: colors.text,
+              fontWeight: "700",
+              fontFamily: nunito.bold,
+            },
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
@@ -78,6 +89,21 @@ function RootNavigation() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useNunitoFonts();
+
+  if (fontsLoaded || fontError) {
+    installNunitoDefaults();
+    applyNunitoOnWeb();
+  }
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#F4F8FA" }}>
+        <ActivityIndicator color="#05606E" />
+      </View>
+    );
+  }
+
   return (
     <GestureHandlerRootView style={{ flex: 1, width: "100%", height: "100%" }}>
       <SafeAreaProvider>

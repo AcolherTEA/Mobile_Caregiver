@@ -84,27 +84,27 @@ export default function AttachScreen() {
         {(listQuery.data ?? []).map((f) => {
           const kind = attachmentEntityLabel(f.entityType);
           return (
-          <View key={f.id} style={styles.card}>
-            <Text style={styles.name}>{f.originalName}</Text>
-            <Text style={styles.meta}>
-              {f.storage} · {Math.round(f.sizeBytes / 1024)} KB
-              {kind ? ` · ${kind}` : ""}
-            </Text>
-            <Button
-              label="Apagar"
-              secondary
-              onPress={() =>
-                Alert.alert("Apagar anexo", f.originalName, [
-                  { text: "Cancelar", style: "cancel" },
-                  {
-                    text: "Apagar",
-                    style: "destructive",
-                    onPress: () => removeMutation.mutate(f.id),
-                  },
-                ])
-              }
-            />
-          </View>
+            <View key={f.id} style={styles.card}>
+              <Text style={styles.name}>{f.originalName}</Text>
+              <Text style={styles.meta}>
+                {f.storage} · {Math.round(f.sizeBytes / 1024)} KB
+                {kind ? ` · ${kind}` : ""}
+              </Text>
+              <Button
+                label="Apagar"
+                secondary
+                onPress={() =>
+                  Alert.alert("Apagar anexo", f.originalName, [
+                    { text: "Cancelar", style: "cancel" },
+                    {
+                      text: "Apagar",
+                      style: "destructive",
+                      onPress: () => removeMutation.mutate(f.id),
+                    },
+                  ])
+                }
+              />
+            </View>
           );
         })}
         {!listQuery.data?.length ? <Text style={styles.empty}>Nenhum anexo ainda.</Text> : null}
