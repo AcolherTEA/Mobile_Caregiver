@@ -174,6 +174,9 @@ export function authErrorMessage(error: unknown): string {
       GOOGLE_CLIENT_SECRET_MISSING:
         "Falta GOOGLE_OAUTH_CLIENT_SECRET no Backend_Server/.env (não deixe a variável vazia). Reinicie a API.",
       PROFILE_INCOMPLETE: "Preencha município e contato de emergência para concluir o cadastro.",
+      ATTACHMENT_EMPTY: "O arquivo do laudo veio vazio. Escolha o PDF ou a imagem de novo.",
+      ATTACHMENT_TYPE_INVALID: "Envie apenas PDF, PNG ou JPEG.",
+      ATTACHMENT_STORE_FAILED: "Não foi possível guardar o laudo no servidor. Tente de novo.",
     };
     if (map[code]) return map[code];
     if (error.status === 429) return map.RATE_LIMITED;
