@@ -186,7 +186,14 @@ export function authErrorMessage(error: unknown): string {
     return error.message;
   }
   if (error instanceof TypeError) {
+    const detail = error.message?.trim();
+    if (detail && detail !== "Network request failed") {
+      return `Não foi possível falar com o servidor (${detail}).`;
+    }
     return "Não foi possível falar com o servidor. Confira a API e a rede.";
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim();
   }
   return "Não deu certo. Tente de novo.";
 }

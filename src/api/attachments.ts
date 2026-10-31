@@ -1,4 +1,6 @@
+import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
+import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 
 import { ApiError, apiFetch, apiFetchRaw, getApiBaseUrl } from "./client";
@@ -60,13 +62,24 @@ async function appendFileToFormWeb(
   return contentType;
 }
 
-/** Garante file:// legível — content:// no Android quebra o FormData do fetch RN. */
+/** Garante file:// legível — content:// no Android quebra multipart do fetch RN. */
 async function ensureFileUri(uri: string, fileName: string): Promise<string> {
   if (uri.startsWith("file://")) return uri;
+  if (!FileSystem.cacheDirectory) {
+    throw new Error("Armazenamento temporário indisponível neste aparelho.");
+  }
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.bin";
   const dest = `${FileSystem.cacheDirectory}upload-${Date.now()}-${safeName}`;
   await FileSystem.copyAsync({ from: uri, to: dest });
   return dest;
+}
+
+function attachmentQuery(entityType?: string, entityId?: string) {
+  const params = new URLSearchParams();
+  if (entityType) params.set("entityType", entityType);
+  if (entityId) params.set("entityId", entityId);
+  const q = params.toString();
+  return q ? `?${q}` : "";
 }
 
 async function parseUploadFailure(status: number, body: string): Promise<never> {
@@ -80,10 +93,67 @@ async function parseUploadFailure(status: number, body: string): Promise<never> 
   throw new ApiError(message, status, data);
 }
 
-/**
- * Upload nativo via FileSystem — no Expo Go Android o fetch+FormData{uri}
- * costuma falhar com "Network request failed" sem chegar no servidor.
- */
+async function parseJsonBody(body: string): Promise<AttachmentMeta> {
+  try {
+    return JSON.parse(body) as AttachmentMeta;
+  } catch {
+    throw new Error("Resposta inválida do servidor ao enviar o laudo.");
+  }
+}
+
+async function refreshAccessTokenSoft() {
+  try {
+    await apiFetchRaw("/api/v1/me/notification-preferences");
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Preferido no Android: File (Blob) + expo/fetch — evita bug do FormData{uri} do RN. */
+async function uploadWithExpoFile(
+  url: string,
+  fileUri: string,
+  fileName: string,
+  accessToken?: string,
+): Promise<{ status: number; body: string }> {
+  const expoFile = new File(fileUri);
+  const form = new FormData();
+  // File estende Blob; o 3º arg define o filename no multipart.
+  form.append("file", expoFile as unknown as Blob, fileName);
+
+  const response = await expoFetch(url, {
+    method: "POST",
+    headers: {
+      "X-Client-Id": CLIENT_ID,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: form,
+  });
+  const body = await response.text();
+  return { status: response.status, body };
+}
+
+/** Fallback: upload nativo multipart do FileSystem. */
+async function uploadWithFileSystem(
+  url: string,
+  fileUri: string,
+  contentType: string,
+  accessToken?: string,
+): Promise<{ status: number; body: string }> {
+  const result = await FileSystem.uploadAsync(url, fileUri, {
+    httpMethod: "POST",
+    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: contentType,
+    sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
+    headers: {
+      "X-Client-Id": CLIENT_ID,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+  });
+  return { status: result.status, body: result.body };
+}
+
 async function uploadAttachmentNative(
   patientId: string,
   file: { uri: string; name: string; type: string },
@@ -92,44 +162,31 @@ async function uploadAttachmentNative(
 ): Promise<AttachmentMeta> {
   const contentType = resolveUploadMime(file.name, file.type);
   const fileUri = await ensureFileUri(file.uri, file.name);
+  const url = `${getApiBaseUrl()}/api/v1/patients/${patientId}/attachments${attachmentQuery(entityType, entityId)}`;
 
-  const params = new URLSearchParams();
-  if (entityType) params.set("entityType", entityType);
-  if (entityId) params.set("entityId", entityId);
-  const q = params.toString() ? `?${params}` : "";
-  const url = `${getApiBaseUrl()}/api/v1/patients/${patientId}/attachments${q}`;
-
-  const send = (accessToken?: string) =>
-    FileSystem.uploadAsync(url, fileUri, {
-      httpMethod: "POST",
-      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-      fieldName: "file",
-      mimeType: contentType,
-      headers: {
-        "X-Client-Id": CLIENT_ID,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-    });
+  const send = async (accessToken?: string) => {
+    try {
+      return await uploadWithExpoFile(url, fileUri, file.name, accessToken);
+    } catch (first) {
+      try {
+        return await uploadWithFileSystem(url, fileUri, contentType, accessToken);
+      } catch (second) {
+        const a = first instanceof Error ? first.message : String(first);
+        const b = second instanceof Error ? second.message : String(second);
+        throw new Error(`Falha no envio do laudo (celular): ${b || a}`);
+      }
+    }
+  };
 
   let result = await send(useAuthStore.getState().session?.accessToken);
   if (result.status === 401) {
-    // Reusa o refresh do client via um GET autenticado leve — se falhar, devolve 401.
-    try {
-      await apiFetchRaw("/api/v1/me/notification-preferences");
-    } catch {
-      /* ignore — upload abaixo mostra o 401 */
-    }
+    await refreshAccessTokenSoft();
     result = await send(useAuthStore.getState().session?.accessToken);
   }
-
   if (result.status < 200 || result.status >= 300) {
     await parseUploadFailure(result.status, result.body);
   }
-  try {
-    return JSON.parse(result.body) as AttachmentMeta;
-  } catch {
-    throw new Error("Resposta inválida do servidor ao enviar o laudo.");
-  }
+  return parseJsonBody(result.body);
 }
 
 export async function uploadAttachment(
@@ -144,15 +201,10 @@ export async function uploadAttachment(
 
   const form = new FormData();
   await appendFileToFormWeb(form, file);
-  const params = new URLSearchParams();
-  if (entityType) params.set("entityType", entityType);
-  if (entityId) params.set("entityId", entityId);
-  const q = params.toString() ? `?${params}` : "";
-
-  return apiFetch<AttachmentMeta>(`/api/v1/patients/${patientId}/attachments${q}`, {
-    method: "POST",
-    body: form,
-  });
+  return apiFetch<AttachmentMeta>(
+    `/api/v1/patients/${patientId}/attachments${attachmentQuery(entityType, entityId)}`,
+    { method: "POST", body: form },
+  );
 }
 
 export function deleteAttachment(patientId: string, attachmentId: string) {
