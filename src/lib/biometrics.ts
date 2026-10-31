@@ -44,7 +44,7 @@ export async function getBiometricCapability(): Promise<BiometricCapability> {
       available: true,
       enrolled: true,
       label,
-      message: `Use ${label} para desbloquear o app com a sessão já aberta.`,
+      message: `Use ${label} para entrar de novo sem digitar senha. A biometria não é enviada ao servidor.`,
     };
   } catch {
     return {

@@ -23,6 +23,11 @@ import { ThemeToggle } from "../../../src/components/ThemeToggle";
 import { UnreadDot } from "../../../src/components/UnreadDot";
 import { Avatar } from "../../../src/components/ui";
 import {
+  parkSessionForBiometricLogin,
+  syncBiometricVault,
+  wipeBiometricLogin,
+} from "../../../src/lib/biometricLogin";
+import {
   authenticateWithBiometrics,
   getBiometricCapability,
   type BiometricCapability,
@@ -102,7 +107,6 @@ export default function ProfileScreen() {
   const clearPatient = usePatientStore((s) => s.setSelectedPatientId);
   const biometricEnabled = useBiometricStore((s) => s.enabled);
   const setBiometricEnabled = useBiometricStore((s) => s.setEnabled);
-  const setBiometricLocked = useBiometricStore((s) => s.setLocked);
   const user = session?.user;
   const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
@@ -137,10 +141,9 @@ export default function ProfileScreen() {
         const auth = await authenticateWithBiometrics(`Ativar ${cap.label}`);
         if (!auth.success) return;
         setBiometricEnabled(true);
-        setBiometricLocked(false);
+        if (session) await syncBiometricVault(session);
       } else {
-        setBiometricEnabled(false);
-        setBiometricLocked(false);
+        await wipeBiometricLogin();
       }
     } finally {
       setBioBusy(false);
@@ -148,12 +151,16 @@ export default function ProfileScreen() {
   };
 
   const onLogout = async () => {
-    await logout();
     clearPatient(null);
-    setBiometricEnabled(false);
-    setBiometricLocked(false);
-    clear();
-    router.replace("/(auth)/welcome");
+    if (biometricEnabled && session) {
+      // Soft logout: sessão fica no aparelho para "Entrar com digital".
+      await parkSessionForBiometricLogin();
+    } else {
+      await logout().catch(() => undefined);
+      await wipeBiometricLogin();
+      clear();
+    }
+    router.replace("/(auth)/login");
   };
 
   return (
@@ -184,7 +191,7 @@ export default function ProfileScreen() {
               </Text>
               <Text style={styles.rowHint}>
                 {bioCap?.message ??
-                  "Desbloqueie o app sem digitar senha. A biometria não é enviada ao servidor."}
+                  "Na próxima vez, entre com digital/Face ID na tela de login. A biometria não é enviada ao servidor."}
               </Text>
             </View>
             <Switch
@@ -193,7 +200,7 @@ export default function ProfileScreen() {
               disabled={bioBusy || (bioCap != null && (!bioCap.available || !bioCap.enrolled))}
               trackColor={{ false: colors.line, true: colors.primarySoft }}
               thumbColor={biometricEnabled ? colors.primary : colors.muted}
-              accessibilityLabel="Ativar desbloqueio biométrico"
+              accessibilityLabel="Ativar login com biometria"
             />
           </View>
         ) : null}

@@ -19,6 +19,8 @@ type AuthState = {
   hydrated: boolean;
   setHydrated: (value: boolean) => void;
   setSessionFromResponse: (data: AuthTokensResponse) => AuthSession;
+  /** Restaura sessão já guardada (ex.: login com biometria). */
+  restoreSession: (session: AuthSession) => void;
   clearSession: () => void;
 };
 
@@ -79,6 +81,7 @@ export const useAuthStore = create<AuthState>()(
         set({ session });
         return session;
       },
+      restoreSession: (session) => set({ session }),
       clearSession: () => set({ session: null }),
     }),
     {

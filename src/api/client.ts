@@ -37,11 +37,15 @@ async function refreshAccessToken(): Promise<string> {
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) {
             useAuthStore.getState().clearSession();
+            const { wipeBiometricLogin } = await import("../lib/biometricLogin");
+            await wipeBiometricLogin();
           }
           return "";
         }
         const data = (await response.json()) as AuthTokensResponse;
-        useAuthStore.getState().setSessionFromResponse(data);
+        const session = useAuthStore.getState().setSessionFromResponse(data);
+        const { syncBiometricVault } = await import("../lib/biometricLogin");
+        await syncBiometricVault(session);
         return data.accessToken ?? "";
       })
       .finally(() => {
