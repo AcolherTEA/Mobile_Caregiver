@@ -26,7 +26,7 @@ import {
   TimeField,
 } from "../../src/components/ui";
 import { localDate } from "../../src/local/careData";
-import { formatMedicationDose } from "../../src/lib/medicationDose";
+import { dosesEquivalent, formatMedicationDose } from "../../src/lib/medicationDose";
 import { syncLocalRemindersFromApi } from "../../src/lib/notifications";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
@@ -249,6 +249,18 @@ export default function MedicationAdminScreen() {
         if (status === "DIFFERENT" && !actualDose.trim()) {
           throw new Error("Informe a dose que foi realmente administrada");
         }
+        if (
+          status === "DIFFERENT" &&
+          dosesEquivalent(
+            actualDose,
+            selected.medication.dose,
+            selected.medication.doseUnit,
+          )
+        ) {
+          throw new Error(
+            "O valor informado é igual ao prescrito; desmarque a opção de diferente.",
+          );
+        }
         if (status !== "SKIPPED" && !onTime) {
           if (!givenTime.trim() || !/^\d{2}:\d{2}$/.test(givenTime.trim())) {
             throw new Error("Informe o horário em que a dose foi dada (HH:MM)");
@@ -271,7 +283,11 @@ export default function MedicationAdminScreen() {
           flags.push("OFF_PRESCRIPTION");
           if (
             actualDose.trim() &&
-            actualDose.trim() !== (selected.medication.dose ?? "").trim()
+            !dosesEquivalent(
+              actualDose,
+              selected.medication.dose,
+              selected.medication.doseUnit,
+            )
           ) {
             flags.push("DOSE");
           }

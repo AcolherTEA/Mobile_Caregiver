@@ -61,6 +61,46 @@ export function formatMedicationDose(
   return `${trimmed} ${label}`;
 }
 
+/** Normaliza "0.5 mg" / "0.5" / "0,5 MG" para comparação. */
+export function normalizeDoseText(dose?: string | null, doseUnit?: DoseUnit | null): string {
+  let text = (dose ?? "").trim().toLowerCase().replace(/,/g, ".").replace(/\s+/g, " ");
+  if (!text) return "";
+  const labels = [
+    ...DOSE_UNITS.map((u) => u.label.toLowerCase()).filter(Boolean),
+    ...DOSE_UNITS.map((u) => u.code.toLowerCase()),
+  ];
+  if (doseUnit) {
+    const u = unitLabel(doseUnit).toLowerCase();
+    if (u) labels.unshift(u);
+    labels.unshift(doseUnit.toLowerCase());
+  }
+  for (const label of labels) {
+    if (!label) continue;
+    if (text.endsWith(` ${label}`)) {
+      text = text.slice(0, -(label.length + 1)).trim();
+      break;
+    }
+    if (text.endsWith(label) && text.length > label.length) {
+      const before = text[text.length - label.length - 1];
+      if (before && !/[a-z0-9]/i.test(before)) {
+        text = text.slice(0, -label.length).trim();
+        break;
+      }
+    }
+  }
+  return text;
+}
+
+export function dosesEquivalent(
+  actual?: string | null,
+  prescribed?: string | null,
+  doseUnit?: DoseUnit | null,
+): boolean {
+  const a = normalizeDoseText(actual, doseUnit);
+  const p = normalizeDoseText(prescribed, doseUnit);
+  return !!a && !!p && a === p;
+}
+
 export function parseDose(dose?: string | null, unit?: DoseUnit | null) {
   if (!dose) return { amount: "", unit: unit ?? ("ML" as DoseUnit) };
   const known = DOSE_UNITS.map((u) => u.label).join("|");

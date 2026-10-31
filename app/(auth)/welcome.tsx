@@ -11,8 +11,8 @@ import { radius, space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 export default function WelcomeScreen() {
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -21,7 +21,6 @@ export default function WelcomeScreen() {
         <ThemeToggle compact />
       </View>
       <View style={styles.center}>
-        <View style={styles.glow} pointerEvents="none" />
         <Logo large wordmark />
         <Text style={styles.title}>Cuidar fica mais leve junto</Text>
         <Text style={styles.sub}>cuidar é lembrar.</Text>
@@ -39,7 +38,7 @@ export default function WelcomeScreen() {
   );
 }
 
-function makeStyles(c: ThemeColors, isDark: boolean) {
+function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
     safe: {
       flex: 1,
@@ -48,24 +47,11 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       paddingBottom: space.xl,
       justifyContent: "space-between",
     },
-    glow: {
-      position: "absolute",
-      top: "42%",
-      left: "50%",
-      width: 280,
-      height: 280,
-      marginTop: -140,
-      marginLeft: -140,
-      borderRadius: 140,
-      backgroundColor: isDark ? "rgba(45,212,212,0.14)" : c.surfaceTint,
-      opacity: isDark ? 1 : 0.55,
-    },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "flex-end",
       minHeight: 40,
-      zIndex: 1,
     },
     center: {
       flex: 1,
@@ -73,7 +59,6 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       alignItems: "center",
       paddingHorizontal: 15,
       paddingBottom: 40,
-      zIndex: 1,
       overflow: "visible",
     },
     title: {
@@ -99,7 +84,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       marginTop: 20,
       borderRadius: radius.pill,
     },
-    footer: { gap: 12, paddingBottom: 8, zIndex: 1 },
+    footer: { gap: 12, paddingBottom: 8 },
     captionRow: {
       flexDirection: "row",
       alignItems: "center",
