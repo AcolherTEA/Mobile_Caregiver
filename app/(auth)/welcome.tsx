@@ -67,12 +67,12 @@ function makeStyles(c: ThemeColors) {
       zIndex: 1,
     },
     title: {
-      fontSize: 28,
+      fontSize: 24,
       fontWeight: "700",
-      letterSpacing: -0.8,
+      letterSpacing: -0.6,
       color: c.textStrong,
       textAlign: "center",
-      marginTop: 24,
+      marginTop: 20,
     },
     sub: {
       color: c.text,

@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as DocumentPicker from "expo-document-picker";
 import { Download, Eye, FileText, Trash2, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
@@ -19,7 +18,7 @@ import {
   downloadAttachmentFile,
   fetchAttachmentBlob,
   listAttachments,
-  resolveUploadMime,
+  pickAttachmentFile,
   revokeAttachmentUrl,
   uploadAttachment,
   type AttachmentMeta,
@@ -114,24 +113,22 @@ export function LaudoManager({
   });
 
   const pickFile = async () => {
-    const picked = await DocumentPicker.getDocumentAsync({
-      copyToCacheDirectory: true,
-      multiple: false,
-      type: [...LAUDO_MIME_TYPES],
-    });
-    if (picked.canceled || !picked.assets?.[0]) return;
-    const asset = picked.assets[0];
-    const type = resolveUploadMime(asset.name, asset.mimeType);
-    if (!isAllowedLaudoMime(type, asset.name)) {
-      toast.error("Envie apenas PDF, PNG ou JPEG.");
-      return;
+    try {
+      const picked = await pickAttachmentFile([...LAUDO_MIME_TYPES]);
+      if (!picked) return;
+      if (!isAllowedLaudoMime(picked.type, picked.name)) {
+        toast.error("Envie apenas PDF, PNG ou JPEG.");
+        return;
+      }
+      const file: LaudoFile = picked;
+      if (onPendingChange) {
+        onPendingChange(file);
+        return;
+      }
+      uploadMutation.mutate(file);
+    } catch (err) {
+      toast.error(authErrorMessage(err));
     }
-    const file: LaudoFile = { uri: asset.uri, name: asset.name, type };
-    if (onPendingChange) {
-      onPendingChange(file);
-      return;
-    }
-    uploadMutation.mutate(file);
   };
 
   const closePreview = () => {

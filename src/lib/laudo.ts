@@ -32,3 +32,22 @@ export function laudoMimeLabel(mime?: string | null) {
   if (mime.includes("jpeg") || mime.includes("jpg")) return "JPEG";
   return mime;
 }
+
+export function attachmentEntityLabel(entityType?: string | null) {
+  switch ((entityType ?? "").toUpperCase()) {
+    case "DIAGNOSIS_REPORT":
+      return "Laudo";
+    case "CLINICAL_NOTE":
+      return "Nota clínica";
+    case "CONSULTATION":
+      return "Consulta";
+    case "PATIENT_PHOTO":
+      return "Foto";
+    case "PATIENT":
+      return null;
+    case "PATIENT_MEDICATION":
+      return "Medicamento";
+    default:
+      return entityType?.trim() || null;
+  }
+}

@@ -65,7 +65,9 @@ export function Logo({
   wordmark?: boolean;
 }) {
   const { colors } = useTheme();
-  const dim = size ?? (large ? (wordmark ? 72 : 114) : wordmark ? 40 : 48);
+  const dim = size ?? (large ? (wordmark ? 92 : 114) : wordmark ? 40 : 48);
+  const acolherSize = large ? 44 : 34;
+  const teaSize = large ? 36 : 28;
 
   if (!wordmark) {
     return (
@@ -76,11 +78,37 @@ export function Logo({
   }
 
   return (
-    <View style={styles.row} accessibilityLabel="Acolher TEA" accessibilityRole="image">
+    <View
+      style={[styles.row, large && styles.rowLarge]}
+      accessibilityLabel="Acolher TEA"
+      accessibilityRole="image"
+    >
       <LogoMark size={dim} />
       <View style={styles.word}>
-        <Text style={[styles.acolher, { color: colors.textStrong }]}>Acolher</Text>
-        <Text style={[styles.tea, { color: colors.primary }]}>TEA</Text>
+        <Text
+          style={[
+            styles.acolher,
+            {
+              color: colors.textStrong,
+              fontSize: acolherSize,
+              lineHeight: acolherSize + 4,
+            },
+          ]}
+        >
+          Acolher
+        </Text>
+        <Text
+          style={[
+            styles.tea,
+            {
+              color: colors.primary,
+              fontSize: teaSize,
+              lineHeight: teaSize + 4,
+            },
+          ]}
+        >
+          TEA
+        </Text>
       </View>
     </View>
   );
@@ -93,21 +121,20 @@ const styles = StyleSheet.create({
     gap: 14,
     overflow: "visible",
   },
+  rowLarge: {
+    gap: 16,
+  },
   word: {
     justifyContent: "center",
     overflow: "visible",
   },
   acolher: {
-    fontSize: 34,
     fontWeight: "800",
     letterSpacing: -0.8,
-    lineHeight: 38,
   },
   tea: {
-    fontSize: 28,
     fontWeight: "600",
     letterSpacing: 1.2,
-    lineHeight: 32,
     marginTop: 2,
   },
 });

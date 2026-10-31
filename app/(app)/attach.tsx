@@ -1,15 +1,20 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
-import { deleteAttachment, listAttachments, uploadAttachment } from "../../src/api/attachments";
+import {
+  deleteAttachment,
+  listAttachments,
+  pickAttachmentFile,
+  uploadAttachment,
+} from "../../src/api/attachments";
 import { useToast } from "../../src/components/Toast";
 import { PageSkeleton } from "../../src/components/Skeleton";
 import { Button, ErrorText, PageHeading } from "../../src/components/ui";
+import { attachmentEntityLabel } from "../../src/lib/laudo";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -30,22 +35,9 @@ export default function AttachScreen() {
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      const picked = await DocumentPicker.getDocumentAsync({
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      if (picked.canceled || !picked.assets?.[0]) throw new Error("Cancelado");
-      const asset = picked.assets[0];
-      return uploadAttachment(
-        patientId!,
-        {
-          uri: asset.uri,
-          name: asset.name,
-          type: asset.mimeType ?? "application/octet-stream",
-        },
-        "PATIENT",
-        patientId!,
-      );
+      const picked = await pickAttachmentFile();
+      if (!picked) throw new Error("Cancelado");
+      return uploadAttachment(patientId!, picked, "PATIENT", patientId!);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["attachments", patientId] });
@@ -89,12 +81,14 @@ export default function AttachScreen() {
           onPress={() => uploadMutation.mutate()}
           disabled={uploadMutation.isPending}
         />
-        {(listQuery.data ?? []).map((f) => (
+        {(listQuery.data ?? []).map((f) => {
+          const kind = attachmentEntityLabel(f.entityType);
+          return (
           <View key={f.id} style={styles.card}>
             <Text style={styles.name}>{f.originalName}</Text>
             <Text style={styles.meta}>
               {f.storage} · {Math.round(f.sizeBytes / 1024)} KB
-              {f.entityType ? ` · ${f.entityType}` : ""}
+              {kind ? ` · ${kind}` : ""}
             </Text>
             <Button
               label="Apagar"
@@ -111,7 +105,8 @@ export default function AttachScreen() {
               }
             />
           </View>
-        ))}
+          );
+        })}
         {!listQuery.data?.length ? <Text style={styles.empty}>Nenhum anexo ainda.</Text> : null}
       </ScrollView>
     </SafeAreaView>

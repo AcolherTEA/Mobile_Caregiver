@@ -1,4 +1,6 @@
-import * as FileSystem from "expo-file-system/legacy";
+import * as DocumentPicker from "expo-document-picker";
+import { Directory, File, Paths, UploadType } from "expo-file-system";
+import * as LegacyFS from "expo-file-system/legacy";
 import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
 
@@ -17,6 +19,12 @@ export type AttachmentMeta = {
   entityType?: string | null;
   entityId?: string | null;
   createdAt: string;
+};
+
+export type PickedUploadFile = {
+  uri: string;
+  name: string;
+  type: string;
 };
 
 const CLIENT_ID = "mobile-caregiver";
@@ -96,105 +104,191 @@ async function refreshAccessTokenSoft() {
   }
 }
 
-function base64ToBytes(base64: string): Uint8Array {
-  const atobFn = globalThis.atob.bind(globalThis);
-  const binary = atobFn(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
+function safeFileName(name: string) {
+  return name.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.bin";
+}
+
+function ensureUploadDir(): Directory {
+  const dir = new Directory(Paths.cache, "uploads");
+  if (!dir.exists) {
+    dir.create({ intermediates: true, idempotent: true });
   }
-  return bytes;
+  return dir;
 }
 
 /**
- * No Expo Go Android, arquivos em .../cache/DocumentPicker/... frequentemente
- * "não são legíveis" para uploadAsync. Regrava os bytes num arquivo nosso.
+ * Copia o arquivo escolhido para um path nosso em cache.
+ * No Expo Go Android, DocumentPicker/.../cache frequentemente “não é legível”.
+ * Preferimos content:// (copyToCacheDirectory:false) ou File.pickFileAsync.
  */
-async function materializeReadableUpload(
-  uri: string,
+async function materializeOwnedFile(
+  sourceUri: string,
   fileName: string,
-  contentType: string,
-): Promise<{ fileUri: string; blob: Blob }> {
-  if (!FileSystem.cacheDirectory) {
-    throw new Error("Armazenamento temporário indisponível neste aparelho.");
-  }
-  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.bin";
-  const dest = `${FileSystem.cacheDirectory}laudo-${Date.now()}-${safeName}`;
+): Promise<File> {
+  const dest = new File(ensureUploadDir(), `${Date.now()}-${safeFileName(fileName)}`);
+  if (dest.exists) dest.delete();
 
-  let base64: string | null = null;
+  const errors: string[] = [];
 
   try {
-    await FileSystem.copyAsync({ from: uri, to: dest });
-    base64 = await FileSystem.readAsStringAsync(dest, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-  } catch {
-    base64 = null;
+    const source = new File(sourceUri);
+    await source.copy(dest, { overwrite: true });
+    if (dest.exists && dest.size > 0) return dest;
+  } catch (err) {
+    errors.push(`File.copy: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  if (!base64) {
-    try {
-      base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-      await FileSystem.writeAsStringAsync(dest, base64, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      throw new Error(`Não foi possível ler o arquivo escolhido: ${detail}`);
+  try {
+    if (LegacyFS.cacheDirectory) {
+      const legacyDest = `${LegacyFS.cacheDirectory}uploads/${Date.now()}-${safeFileName(fileName)}`;
+      await LegacyFS.makeDirectoryAsync(`${LegacyFS.cacheDirectory}uploads/`, {
+        intermediates: true,
+      }).catch(() => undefined);
+      await LegacyFS.copyAsync({ from: sourceUri, to: legacyDest });
+      const copied = new File(legacyDest);
+      if (copied.exists && copied.size > 0) return copied;
     }
+  } catch (err) {
+    errors.push(`legacy.copy: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  if (!base64) {
-    throw new Error("Arquivo escolhido veio vazio.");
+  try {
+    const response = await fetch(sourceUri);
+    const buffer = await response.arrayBuffer();
+    if (!buffer.byteLength) throw new Error("arquivo vazio");
+    dest.create({ overwrite: true });
+    await dest.write(new Uint8Array(buffer));
+    if (dest.exists && dest.size > 0) return dest;
+  } catch (err) {
+    errors.push(`fetch: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  const bytes = base64ToBytes(base64);
-  if (!bytes.byteLength) {
-    throw new Error("Arquivo escolhido veio vazio.");
+  try {
+    const base64 = await LegacyFS.readAsStringAsync(sourceUri, {
+      encoding: LegacyFS.EncodingType.Base64,
+    });
+    if (!base64) throw new Error("base64 vazio");
+    dest.create({ overwrite: true });
+    await dest.write(base64, { encoding: "base64" });
+    if (dest.exists && dest.size > 0) return dest;
+  } catch (err) {
+    errors.push(`legacy.read: ${err instanceof Error ? err.message : String(err)}`);
   }
-  // Cópia explícita para ArrayBuffer “normal” (evita SharedArrayBuffer no Blob).
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return { fileUri: dest, blob: new Blob([copy], { type: contentType }) };
+
+  throw new Error(
+    `Não foi possível ler o arquivo escolhido (${errors.slice(0, 2).join(" | ") || "sem detalhes"}).`,
+  );
 }
 
-async function uploadWithBlob(
-  url: string,
-  blob: Blob,
-  fileName: string,
-  accessToken?: string,
-): Promise<{ status: number; body: string }> {
-  const form = new FormData();
-  form.append("file", blob, fileName);
-  const response = await expoFetch(url, {
-    method: "POST",
-    headers: {
-      "X-Client-Id": CLIENT_ID,
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
-    body: form,
-  });
-  return { status: response.status, body: await response.text() };
+/** Seleciona e materializa um arquivo legível para upload nativo. */
+export async function pickAttachmentFile(
+  mimeTypes?: string[],
+): Promise<PickedUploadFile | null> {
+  if (Platform.OS === "web") {
+    const picked = await DocumentPicker.getDocumentAsync({
+      multiple: false,
+      type: mimeTypes?.length ? mimeTypes : "*/*",
+      copyToCacheDirectory: true,
+    });
+    if (picked.canceled || !picked.assets?.[0]) return null;
+    const asset = picked.assets[0];
+    return {
+      uri: asset.uri,
+      name: asset.name || "arquivo",
+      type: resolveUploadMime(asset.name, asset.mimeType),
+    };
+  }
+
+  let sourceUri: string | null = null;
+  let name = "arquivo";
+  let type = "application/octet-stream";
+
+  try {
+    const picked = await File.pickFileAsync({
+      mimeTypes: mimeTypes?.length ? mimeTypes : undefined,
+    });
+    if (picked.canceled || !picked.result) return null;
+    sourceUri = picked.result.uri;
+    name = picked.result.name || name;
+    type = resolveUploadMime(name, picked.result.type);
+  } catch {
+    // Fallback: content:// (copyToCacheDirectory:false). O cache DocumentPicker
+    // costuma falhar com "isn't readable" no Expo Go Android.
+    const picked = await DocumentPicker.getDocumentAsync({
+      copyToCacheDirectory: false,
+      multiple: false,
+      type: mimeTypes?.length ? mimeTypes : "*/*",
+    });
+    if (picked.canceled || !picked.assets?.[0]) return null;
+    const asset = picked.assets[0];
+    sourceUri = asset.uri;
+    name = asset.name || name;
+    type = resolveUploadMime(name, asset.mimeType);
+  }
+
+  if (!sourceUri) return null;
+  const owned = await materializeOwnedFile(sourceUri, name);
+  return { uri: owned.uri, name, type };
 }
 
-async function uploadWithFileSystem(
+function authHeaders(accessToken?: string): Record<string, string> {
+  return {
+    "X-Client-Id": CLIENT_ID,
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+  };
+}
+
+async function uploadWithModernFile(
   url: string,
   fileUri: string,
   contentType: string,
   accessToken?: string,
 ): Promise<{ status: number; body: string }> {
-  const result = await FileSystem.uploadAsync(url, fileUri, {
+  const file = new File(fileUri);
+  const result = await file.upload(url, {
     httpMethod: "POST",
-    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+    uploadType: UploadType.MULTIPART,
     fieldName: "file",
     mimeType: contentType,
-    sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-    headers: {
-      "X-Client-Id": CLIENT_ID,
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+    sessionType: "foreground",
+    headers: authHeaders(accessToken),
+  });
+  return { status: result.status, body: result.body };
+}
+
+async function uploadWithRnFormData(
+  url: string,
+  file: { uri: string; name: string; type: string },
+  accessToken?: string,
+): Promise<{ status: number; body: string }> {
+  const form = new FormData();
+  // React Native FormData file shape (não é Blob).
+  form.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.type,
+  } as unknown as Blob);
+  const response = await expoFetch(url, {
+    method: "POST",
+    headers: authHeaders(accessToken),
+    body: form,
+  });
+  return { status: response.status, body: await response.text() };
+}
+
+async function uploadWithLegacyFs(
+  url: string,
+  fileUri: string,
+  contentType: string,
+  accessToken?: string,
+): Promise<{ status: number; body: string }> {
+  const result = await LegacyFS.uploadAsync(url, fileUri, {
+    httpMethod: "POST",
+    uploadType: LegacyFS.FileSystemUploadType.MULTIPART,
+    fieldName: "file",
+    mimeType: contentType,
+    sessionType: LegacyFS.FileSystemSessionType.FOREGROUND,
+    headers: authHeaders(accessToken),
   });
   return { status: result.status, body: result.body };
 }
@@ -206,21 +300,28 @@ async function uploadAttachmentNative(
   entityId?: string,
 ): Promise<AttachmentMeta> {
   const contentType = resolveUploadMime(file.name, file.type);
-  const { fileUri, blob } = await materializeReadableUpload(file.uri, file.name, contentType);
+  const owned = await materializeOwnedFile(file.uri, file.name);
+  const local = { uri: owned.uri, name: file.name, type: contentType };
   const url = `${getApiBaseUrl()}/api/v1/patients/${patientId}/attachments${attachmentQuery(entityType, entityId)}`;
 
   const send = async (accessToken?: string) => {
+    const errors: string[] = [];
     try {
-      return await uploadWithBlob(url, blob, file.name, accessToken);
-    } catch (first) {
-      try {
-        return await uploadWithFileSystem(url, fileUri, contentType, accessToken);
-      } catch (second) {
-        const a = first instanceof Error ? first.message : String(first);
-        const b = second instanceof Error ? second.message : String(second);
-        throw new Error(`Falha no envio do laudo (celular): ${b || a}`);
-      }
+      return await uploadWithModernFile(url, local.uri, contentType, accessToken);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
     }
+    try {
+      return await uploadWithRnFormData(url, local, accessToken);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+    try {
+      return await uploadWithLegacyFs(url, local.uri, contentType, accessToken);
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+    throw new Error(`Falha no envio do laudo (celular): ${errors[errors.length - 1] || errors[0]}`);
   };
 
   let result = await send(useAuthStore.getState().session?.accessToken);
