@@ -1,4 +1,3 @@
-import { File } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import { fetch as expoFetch } from "expo/fetch";
 import { Platform } from "react-native";
@@ -62,18 +61,6 @@ async function appendFileToFormWeb(
   return contentType;
 }
 
-/** Garante file:// legível — content:// no Android quebra multipart do fetch RN. */
-async function ensureFileUri(uri: string, fileName: string): Promise<string> {
-  if (uri.startsWith("file://")) return uri;
-  if (!FileSystem.cacheDirectory) {
-    throw new Error("Armazenamento temporário indisponível neste aparelho.");
-  }
-  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.bin";
-  const dest = `${FileSystem.cacheDirectory}upload-${Date.now()}-${safeName}`;
-  await FileSystem.copyAsync({ from: uri, to: dest });
-  return dest;
-}
-
 function attachmentQuery(entityType?: string, entityId?: string) {
   const params = new URLSearchParams();
   if (entityType) params.set("entityType", entityType);
@@ -109,18 +96,78 @@ async function refreshAccessTokenSoft() {
   }
 }
 
-/** Preferido no Android: File (Blob) + expo/fetch — evita bug do FormData{uri} do RN. */
-async function uploadWithExpoFile(
+function base64ToBytes(base64: string): Uint8Array {
+  const atobFn = globalThis.atob.bind(globalThis);
+  const binary = atobFn(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * No Expo Go Android, arquivos em .../cache/DocumentPicker/... frequentemente
+ * "não são legíveis" para uploadAsync. Regrava os bytes num arquivo nosso.
+ */
+async function materializeReadableUpload(
+  uri: string,
+  fileName: string,
+  contentType: string,
+): Promise<{ fileUri: string; blob: Blob }> {
+  if (!FileSystem.cacheDirectory) {
+    throw new Error("Armazenamento temporário indisponível neste aparelho.");
+  }
+  const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_") || "upload.bin";
+  const dest = `${FileSystem.cacheDirectory}laudo-${Date.now()}-${safeName}`;
+
+  let base64: string | null = null;
+
+  try {
+    await FileSystem.copyAsync({ from: uri, to: dest });
+    base64 = await FileSystem.readAsStringAsync(dest, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } catch {
+    base64 = null;
+  }
+
+  if (!base64) {
+    try {
+      base64 = await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      await FileSystem.writeAsStringAsync(dest, base64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(`Não foi possível ler o arquivo escolhido: ${detail}`);
+    }
+  }
+
+  if (!base64) {
+    throw new Error("Arquivo escolhido veio vazio.");
+  }
+
+  const bytes = base64ToBytes(base64);
+  if (!bytes.byteLength) {
+    throw new Error("Arquivo escolhido veio vazio.");
+  }
+  // Cópia explícita para ArrayBuffer “normal” (evita SharedArrayBuffer no Blob).
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return { fileUri: dest, blob: new Blob([copy], { type: contentType }) };
+}
+
+async function uploadWithBlob(
   url: string,
-  fileUri: string,
+  blob: Blob,
   fileName: string,
   accessToken?: string,
 ): Promise<{ status: number; body: string }> {
-  const expoFile = new File(fileUri);
   const form = new FormData();
-  // File estende Blob; o 3º arg define o filename no multipart.
-  form.append("file", expoFile as unknown as Blob, fileName);
-
+  form.append("file", blob, fileName);
   const response = await expoFetch(url, {
     method: "POST",
     headers: {
@@ -129,11 +176,9 @@ async function uploadWithExpoFile(
     },
     body: form,
   });
-  const body = await response.text();
-  return { status: response.status, body };
+  return { status: response.status, body: await response.text() };
 }
 
-/** Fallback: upload nativo multipart do FileSystem. */
 async function uploadWithFileSystem(
   url: string,
   fileUri: string,
@@ -161,12 +206,12 @@ async function uploadAttachmentNative(
   entityId?: string,
 ): Promise<AttachmentMeta> {
   const contentType = resolveUploadMime(file.name, file.type);
-  const fileUri = await ensureFileUri(file.uri, file.name);
+  const { fileUri, blob } = await materializeReadableUpload(file.uri, file.name, contentType);
   const url = `${getApiBaseUrl()}/api/v1/patients/${patientId}/attachments${attachmentQuery(entityType, entityId)}`;
 
   const send = async (accessToken?: string) => {
     try {
-      return await uploadWithExpoFile(url, fileUri, file.name, accessToken);
+      return await uploadWithBlob(url, blob, file.name, accessToken);
     } catch (first) {
       try {
         return await uploadWithFileSystem(url, fileUri, contentType, accessToken);
