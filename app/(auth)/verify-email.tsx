@@ -12,6 +12,7 @@ import { ApiError } from "../../src/api/client";
 import type { AuthTokensResponse } from "../../src/api/types";
 import { acceptCaregiverInvite } from "../../src/api/patients";
 import { Logo } from "../../src/components/Logo";
+import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { useToast } from "../../src/components/Toast";
 import { Button, Field, KeyboardForm, Muted, Title } from "../../src/components/ui";
@@ -155,6 +156,7 @@ export default function VerifyEmailScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
           <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
@@ -218,8 +220,8 @@ export default function VerifyEmailScreen() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: c.bg },
-    content: { padding: space.lg, paddingBottom: 40 },
+    safe: { flex: 1, backgroundColor: c.bg, overflow: "hidden" },
+    content: { padding: space.lg, paddingBottom: 40, zIndex: 1 },
     topBar: {
       flexDirection: "row",
       alignItems: "center",

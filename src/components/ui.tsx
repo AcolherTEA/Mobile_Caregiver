@@ -113,7 +113,7 @@ function makeStyles(c: ThemeColors) {
       gap: 8,
     },
     buttonSecondary: {
-      backgroundColor: "transparent",
+      backgroundColor: c.card,
       borderWidth: 1,
       borderColor: c.borderStrong,
     },
@@ -409,7 +409,7 @@ export function Button({
   tone?: BtnTone;
   children?: React.ReactNode;
 }) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useUiStyles();
   const toneBg =
     tone === "teal"
@@ -421,6 +421,16 @@ export function Button({
           : tone === "blue"
             ? colors.blue
             : colors.primary;
+  /** Secundário opaco + blur no web para não vazar padrões de fundo (ex.: peças). */
+  const secondarySurface = (
+    Platform.OS === "web"
+      ? {
+          backgroundColor: isDark ? "rgba(18, 28, 47, 0.88)" : "rgba(255, 255, 255, 0.88)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+        }
+      : { backgroundColor: colors.card }
+  ) as ViewStyle;
   return (
     <Pressable
       onPress={onPress}
@@ -428,7 +438,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         secondary
-          ? styles.buttonSecondary
+          ? [styles.buttonSecondary, secondarySurface]
           : {
               backgroundColor:
                 tone === "primary" && pressed ? colors.primaryPressed : toneBg,

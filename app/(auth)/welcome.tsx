@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Logo } from "../../src/components/Logo";
+import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { Button } from "../../src/components/ui";
 import { radius, space, type ThemeColors } from "../../src/theme";
@@ -16,6 +17,7 @@ export default function WelcomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <PuzzleBackground />
       <View style={styles.topBar}>
         <View style={{ flex: 1 }} />
         <ThemeToggle compact />
@@ -46,12 +48,14 @@ function makeStyles(c: ThemeColors) {
       paddingHorizontal: space.lg,
       paddingBottom: space.xl,
       justifyContent: "space-between",
+      overflow: "hidden",
     },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "flex-end",
       minHeight: 40,
+      zIndex: 1,
     },
     center: {
       flex: 1,
@@ -60,6 +64,7 @@ function makeStyles(c: ThemeColors) {
       paddingHorizontal: 15,
       paddingBottom: 40,
       overflow: "visible",
+      zIndex: 1,
     },
     title: {
       fontSize: 28,
@@ -84,7 +89,7 @@ function makeStyles(c: ThemeColors) {
       marginTop: 20,
       borderRadius: radius.pill,
     },
-    footer: { gap: 12, paddingBottom: 8 },
+    footer: { gap: 12, paddingBottom: 8, zIndex: 1 },
     captionRow: {
       flexDirection: "row",
       alignItems: "center",

@@ -15,6 +15,7 @@ import {
 } from "../../src/api/auth";
 import type { AuthTokensResponse, LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
+import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
 import { useToast } from "../../src/components/Toast";
@@ -151,6 +152,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
           <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
@@ -159,7 +161,7 @@ export default function LoginScreen() {
           <ThemeToggle compact />
         </View>
         <Logo />
-        <Title style={{ marginTop: 16 }}>Bem-vinda de volta</Title>
+        <Title style={{ marginTop: 16 }}>Bem-vindo de volta</Title>
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>Entre para continuar o dia da criança.</Muted>
 
         <Button secondary onPress={onGoogle} disabled={busy}>
@@ -206,8 +208,8 @@ export default function LoginScreen() {
 function makeStyles(c: ThemeColors, isDark: boolean) {
   const googleInk = isDark ? c.textStrong : c.primary;
   return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: c.bg },
-    content: { padding: space.lg, paddingBottom: 40 },
+    safe: { flex: 1, backgroundColor: c.bg, overflow: "hidden" },
+    content: { padding: space.lg, paddingBottom: 40, zIndex: 1 },
     topBar: {
       flexDirection: "row",
       alignItems: "center",

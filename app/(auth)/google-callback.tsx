@@ -9,6 +9,7 @@ import {
   isConsentRequired,
 } from "../../src/api/auth";
 import type { LegalTermVersionResponse } from "../../src/api/types";
+import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { TermsConsentModal } from "../../src/components/TermsConsentModal";
 import { useToast } from "../../src/components/Toast";
 import { Loading, Muted } from "../../src/components/ui";
@@ -99,11 +100,14 @@ export default function GoogleCallbackScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, padding: space.lg, justifyContent: "center" }}>
-      {!failed && !modalOpen ? <Loading /> : null}
-      {failed && !modalOpen ? (
-        <Muted>Volte e tente o login com Google de novo.</Muted>
-      ) : null}
+    <View style={{ flex: 1, backgroundColor: colors.bg, padding: space.lg, justifyContent: "center", overflow: "hidden" }}>
+      <PuzzleBackground />
+      <View style={{ zIndex: 1 }}>
+        {!failed && !modalOpen ? <Loading /> : null}
+        {failed && !modalOpen ? (
+          <Muted>Volte e tente o login com Google de novo.</Muted>
+        ) : null}
+      </View>
 
       <TermsConsentModal
         visible={modalOpen}

@@ -12,6 +12,7 @@ import {
 import { acceptCaregiverInvite } from "../../src/api/patients";
 import type { LegalTermVersionResponse } from "../../src/api/types";
 import { Logo } from "../../src/components/Logo";
+import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { TermsAcceptance } from "../../src/components/TermsAcceptance";
 import { useToast } from "../../src/components/Toast";
@@ -138,6 +139,7 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
           <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
@@ -216,8 +218,8 @@ export default function SignupScreen() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-    safe: { flex: 1, backgroundColor: c.bg },
-    content: { padding: space.lg, paddingBottom: 48 },
+    safe: { flex: 1, backgroundColor: c.bg, overflow: "hidden" },
+    content: { padding: space.lg, paddingBottom: 48, zIndex: 1 },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
