@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -9,17 +9,22 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { nunito } from "../theme/nunito";
 import { useTheme } from "../theme/ThemeProvider";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedG = Animated.createAnimatedComponent(G);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const SMILE_LEN = 100;
-const PIECE_D =
+
+/** Peça do HTML de referência (viewBox 0–100, depois scale 0.3). */
+const HERO_PIECE_D =
+  "M0,0 H100 V40 A14 14 0 1 1 100 60 V100 H0 V60 A14 14 0 1 0 0 40 Z";
+
+/** Marca completa usada fora da welcome. */
+const APP_PIECE_D =
   "M33 48c-5 0-5-7-1-8 5-1 4-9-1-9-6 0-6-9 0-10h7c-1-9 12-9 12 0h4c4 0 6 3 6 7v15c0 3-2 5-5 5H33Z";
 
 function sampleJump(t: number): { o: number; ty: number; sx: number; sy: number } {
@@ -81,7 +86,8 @@ function sampleSag(t: number): number {
   return 1.02 + (1 - 1.02) * ((t - 0.9) / 0.1);
 }
 
-function LogoMark({
+/** Marca da welcome — igual ao SVG do HTML (sorriso + peça, sem bolinhas nas pontas). */
+function HeroLogoMark({
   size,
   entrance,
   reduceMotion,
@@ -91,11 +97,9 @@ function LogoMark({
   reduceMotion: boolean;
 }) {
   const { colors, isDark } = useTheme();
-  const rawId = useId().replace(/:/g, "");
-  const gradId = `logoGrad-${rawId}`;
+  const accent = isDark ? colors.primary : "#0b8f8f";
   const draw = useSharedValue(entrance && !reduceMotion ? 0 : 1);
   const jump = useSharedValue(entrance && !reduceMotion ? 0 : 1);
-  const accent = isDark ? colors.primary : "#10b5a4";
 
   useEffect(() => {
     if (!entrance || reduceMotion) {
@@ -117,25 +121,54 @@ function LogoMark({
 
   const smileProps = useAnimatedProps(() => {
     const sag = jump.value > 0 ? sampleSag(jump.value) : 1;
+    // Só aparece quando o traço começa de verdade — evita “pontinhas” soltas.
+    const visible = draw.value > 0.02 ? 1 : 0;
     return {
       strokeDashoffset: SMILE_LEN * (1 - draw.value),
-      opacity: interpolate(draw.value, [0, 0.04, 1], [0, 1, 1]),
-      transform: `translate(45 48) scale(1 ${sag}) translate(-45 -48)`,
+      opacity: visible,
+      transform: `translate(32 28) scale(1 ${sag}) translate(-32 -28)`,
     };
   });
-
-  const dotsProps = useAnimatedProps(() => ({
-    opacity: interpolate(draw.value, [0, 0.15, 1], [0, 1, 1]),
-  }));
 
   const pieceProps = useAnimatedProps(() => {
     const j = sampleJump(jump.value);
-    // Âncora no centro aproximado da peça (~48, 33)
+    // HTML: translate(32 27) → jump → translate(-18.6 -15) scale(.3)
     return {
       opacity: j.o,
-      transform: `translate(48 33) translate(0 ${j.ty}) scale(${j.sx} ${j.sy}) translate(-48 -33)`,
+      transform: `translate(32 27) translate(0 ${j.ty}) scale(${j.sx} ${j.sy}) translate(-18.6 -15) scale(0.3)`,
     };
   });
+
+  return (
+    <View style={{ width: size, height: size, overflow: "visible" }} accessibilityElementsHidden>
+      <Svg
+        viewBox="0 0 64 64"
+        width={size}
+        height={size}
+        fill="none"
+        style={{ overflow: "visible" }}
+      >
+        <AnimatedPath
+          d="M2 28a30 30 0 0 0 60 0"
+          stroke={accent}
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={`${SMILE_LEN} ${SMILE_LEN}`}
+          animatedProps={smileProps}
+        />
+        <AnimatedG animatedProps={pieceProps}>
+          <Path d={HERO_PIECE_D} fill={accent} />
+        </AnimatedG>
+      </Svg>
+    </View>
+  );
+}
+
+function AppLogoMark({ size }: { size: number }) {
+  const { colors, isDark } = useTheme();
+  const rawId = useId().replace(/:/g, "");
+  const gradId = `logoGrad-${rawId}`;
+  const accent = isDark ? colors.primary : "#10b5a4";
 
   return (
     <View style={{ width: size, height: size, overflow: "visible" }} accessibilityElementsHidden>
@@ -160,20 +193,14 @@ function LogoMark({
             <Stop offset="1" stopColor="#3DA9B8" />
           </LinearGradient>
         </Defs>
-        <AnimatedPath
+        <Path
           d="M15 48a30 30 0 0 0 60 0"
           stroke={accent}
           strokeWidth="6"
           strokeLinecap="round"
-          strokeDasharray={`${SMILE_LEN} ${SMILE_LEN}`}
-          animatedProps={smileProps}
         />
-        <AnimatedCircle cx="15" cy="46" r="4" fill={accent} animatedProps={dotsProps} />
-        <AnimatedCircle cx="75" cy="46" r="4" fill={accent} animatedProps={dotsProps} />
-        <AnimatedG animatedProps={pieceProps}>
-          <Path d={PIECE_D} fill={colors.primary} />
-          <Path d={PIECE_D} fill={`url(#${gradId})`} />
-        </AnimatedG>
+        <Path d={APP_PIECE_D} fill={colors.primary} />
+        <Path d={APP_PIECE_D} fill={`url(#${gradId})`} />
       </Svg>
     </View>
   );
@@ -193,56 +220,69 @@ function TeaLetters({
   reduceMotion: boolean;
 }) {
   const letters = ["T", "E", "A"] as const;
+  // HTML: letter-spacing .06em — compactas, mas entram uma a uma.
+  const tracking = fontSize * 0.06;
   return (
     <View style={styles.teaRow}>
-      {letters.map((ch, i) => (
-        <TeaLetter
-          key={ch}
-          ch={ch}
-          index={i}
-          color={color}
-          fontSize={fontSize}
-          lineHeight={lineHeight}
-          entrance={entrance}
-          reduceMotion={reduceMotion}
-        />
-      ))}
+      {letters.map((ch, i) => {
+        const delayMs = 600 + i * 140;
+        return (
+          <TeaLetter
+            key={ch}
+            ch={ch}
+            delayMs={delayMs}
+            color={color}
+            fontSize={fontSize}
+            lineHeight={lineHeight}
+            tracking={tracking}
+            entrance={entrance}
+            reduceMotion={reduceMotion}
+          />
+        );
+      })}
     </View>
   );
 }
 
 function TeaLetter({
   ch,
-  index,
+  delayMs,
   color,
   fontSize,
   lineHeight,
+  tracking,
   entrance,
   reduceMotion,
 }: {
   ch: string;
-  index: number;
+  delayMs: number;
   color: string;
   fontSize: number;
   lineHeight: number;
+  tracking: number;
   entrance: boolean;
   reduceMotion: boolean;
 }) {
-  const progress = useSharedValue(entrance && !reduceMotion ? 0 : 1);
+  const play = entrance && !reduceMotion;
+  const progress = useSharedValue(play ? 0 : 1);
 
   useEffect(() => {
-    if (!entrance || reduceMotion) {
+    if (!play) {
       progress.value = 1;
       return;
     }
+    // Garante estado inicial invisível antes do delay (web às vezes “pula” o shared value).
     progress.value = 0;
-    progress.value = withDelay(
-      600 + index * 140,
-      withTiming(1, { duration: 450, easing: Easing.out(Easing.ease) }),
-    );
-  }, [entrance, index, progress, reduceMotion]);
+    const handle = requestAnimationFrame(() => {
+      progress.value = withDelay(
+        delayMs,
+        withTiming(1, { duration: 450, easing: Easing.out(Easing.ease) }),
+      );
+    });
+    return () => cancelAnimationFrame(handle);
+  }, [delayMs, play, progress]);
 
-  const style = useAnimatedStyle(() => ({
+  const animStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [
       { translateY: interpolate(progress.value, [0, 1], [6, 0]) },
@@ -251,20 +291,21 @@ function TeaLetter({
   }));
 
   return (
-    <Animated.Text
-      style={[
-        styles.tea,
-        {
-          color,
-          fontFamily: nunito.extrabold,
-          fontSize,
-          lineHeight,
-        },
-        style,
-      ]}
-    >
-      {ch}
-    </Animated.Text>
+    <Animated.View style={[{ paddingHorizontal: tracking / 2 }, animStyle]}>
+      <Text
+        style={[
+          styles.tea,
+          {
+            color,
+            fontFamily: nunito.extrabold,
+            fontSize,
+            lineHeight,
+          },
+        ]}
+      >
+        {ch}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -283,9 +324,11 @@ export function Logo({
 }) {
   const { colors } = useTheme();
   const [reduceMotion, setReduceMotion] = useState(false);
-  const dim = size ?? (large ? (wordmark ? 92 : 114) : wordmark ? 40 : 48);
-  const acolherSize = large ? 44 : 34;
-  const teaSize = large ? 36 : 28;
+  const hero = large && wordmark;
+  // Welcome/hero: 104 / 58 / 38 — HTML de referência.
+  const dim = size ?? (hero ? 104 : large ? 114 : wordmark ? 40 : 48);
+  const acolherSize = hero ? 58 : large ? 44 : 34;
+  const teaSize = hero ? 38 : large ? 36 : 28;
   const acolherProgress = useSharedValue(entrance && !reduceMotion ? 0 : 1);
 
   useEffect(() => {
@@ -320,18 +363,22 @@ export function Logo({
   if (!wordmark) {
     return (
       <View style={{ overflow: "visible" }} accessibilityLabel="Acolher TEA">
-        <LogoMark size={dim} entrance={false} reduceMotion />
+        <AppLogoMark size={dim} />
       </View>
     );
   }
 
   return (
     <View
-      style={[styles.row, large && styles.rowLarge]}
+      style={[styles.row, hero && styles.rowHero]}
       accessibilityLabel="Acolher TEA"
       accessibilityRole="image"
     >
-      <LogoMark size={dim} entrance={entrance} reduceMotion={reduceMotion} />
+      {hero ? (
+        <HeroLogoMark size={dim} entrance={entrance} reduceMotion={reduceMotion} />
+      ) : (
+        <AppLogoMark size={dim} />
+      )}
       <View style={styles.word}>
         <Animated.Text
           style={[
@@ -340,7 +387,8 @@ export function Logo({
               color: colors.textStrong,
               fontFamily: nunito.extrabold,
               fontSize: acolherSize,
-              lineHeight: acolherSize + 4,
+              lineHeight: acolherSize + (hero ? 2 : 4),
+              letterSpacing: hero ? -0.5 : -0.8,
             },
             acolherStyle,
           ]}
@@ -350,7 +398,7 @@ export function Logo({
         <TeaLetters
           color={colors.primary}
           fontSize={teaSize}
-          lineHeight={teaSize + 4}
+          lineHeight={teaSize + (hero ? 2 : 4)}
           entrance={entrance}
           reduceMotion={reduceMotion}
         />
@@ -363,11 +411,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 14,
     overflow: "visible",
   },
-  rowLarge: {
-    gap: 16,
+  rowHero: {
+    gap: 14,
+    marginBottom: 38,
   },
   word: {
     justifyContent: "center",
@@ -375,14 +425,13 @@ const styles = StyleSheet.create({
   },
   acolher: {
     fontWeight: "800",
-    letterSpacing: -0.8,
   },
   teaRow: {
     flexDirection: "row",
-    marginTop: 2,
+    alignItems: "center",
+    marginTop: 4,
   },
   tea: {
     fontWeight: "800",
-    letterSpacing: 1.2,
   },
 });
