@@ -11,6 +11,7 @@ export type AuthSession = {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
+  sessionId?: string | null;
   user: UserSummary;
 };
 
@@ -76,6 +77,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: data.accessToken!,
           refreshToken: data.refreshToken!,
           expiresAt: Date.now() + (data.expiresIn ?? 0) * 1000,
+          sessionId: data.sessionId ?? null,
           user: data.user,
         };
         set({ session });

@@ -3,7 +3,7 @@ import { AccessibilityInfo } from "react-native";
 import { Easing } from "react-native-reanimated";
 
 /**
- * Cadência da welcome — espelha `Acolher TEA – fundo animado (4).html` (classe `.go`).
+ * Cadência da welcome — espelha `Acolher TEA – fundo animado (5).html` (classe `.go`).
  * Tempos em ms.
  */
 export const WELCOME_ENTRANCE = {

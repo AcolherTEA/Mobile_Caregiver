@@ -1,5 +1,5 @@
 import { useEffect, useId } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   interpolate,
@@ -9,7 +9,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Defs, G, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { nunito } from "../theme/nunito";
 import { useTheme } from "../theme/ThemeProvider";
@@ -23,13 +23,49 @@ import {
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedG = Animated.createAnimatedComponent(G);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const SMILE_LEN = 100;
 
-/** Peça do HTML de referência (viewBox 0–100, depois scale 0.3). */
-const HERO_PIECE_D =
-  "M0,0 H100 V40 A14 14 0 1 1 100 60 V100 H0 V60 A14 14 0 1 0 0 40 Z";
+/**
+ * Peça com cantos arredondados + bracinho no topo, outy à direita, inny à esquerda.
+ * Abas usam large-arc (como o HTML) e avançam ~24px além do corpo — viewBox precisa cobrir.
+ */
+const PIECE_CR = 16;
+const PIECE_TR = 14;
+const HERO_PIECE_D = [
+  `M${PIECE_CR},0`,
+  "H40",
+  `A${PIECE_TR} ${PIECE_TR} 0 1 1 60 0`,
+  `H${100 - PIECE_CR}`,
+  `A${PIECE_CR} ${PIECE_CR} 0 0 1 100 ${PIECE_CR}`,
+  "V40",
+  `A${PIECE_TR} ${PIECE_TR} 0 1 1 100 60`,
+  `V${100 - PIECE_CR}`,
+  `A${PIECE_CR} ${PIECE_CR} 0 0 1 ${100 - PIECE_CR} 100`,
+  `H${PIECE_CR}`,
+  `A${PIECE_CR} ${PIECE_CR} 0 0 1 0 ${100 - PIECE_CR}`,
+  "V60",
+  `A${PIECE_TR} ${PIECE_TR} 0 1 0 0 40`,
+  `V${PIECE_CR}`,
+  `A${PIECE_CR} ${PIECE_CR} 0 0 1 ${PIECE_CR} 0`,
+  "Z",
+].join(" ");
+
+/** Âncora no sorriso: centro do corpo ~ (50,50) do path → (32, 27) no mark. */
+const PIECE_REST_X = 32;
+const PIECE_REST_Y = 27;
+const PIECE_OFFSET_X = -15;
+const PIECE_OFFSET_Y = -15;
+const PIECE_SCALE = 0.3;
+/** large-arc A14 chega ~±24 além do 0–100; margem extra p/ stroke visual. */
+const PIECE_VB_MIN = -32;
+const PIECE_VB_SIZE = 164;
+/** Lado em unidades do mark após scale (viewBox inteiro). */
+const PIECE_SIDE = PIECE_VB_SIZE * PIECE_SCALE;
+/** Folga no wrapper nativo para sx/sy ≤ ~1.15 sem cortar abas. */
+const PIECE_PAD = 1.4;
+/** Bleed do mark p/ stroke do sorriso (caps) e abas não serem cortados pelo box 64×64. */
+const MARK_BLEED = 10;
 
 /** Marca completa usada fora da welcome. */
 const APP_PIECE_D =
@@ -83,20 +119,9 @@ function sampleJump(t: number): { o: number; ty: number; sx: number; sy: number 
   };
 }
 
-function sampleSag(t: number): number {
-  "worklet";
-  if (t < 0.12) return 1 + 0.28 * (t / 0.12);
-  if (t < 0.32) return 1.28 + (0.9 - 1.28) * ((t - 0.12) / 0.2);
-  if (t < 0.55) return 0.9 + (1 - 0.9) * ((t - 0.32) / 0.23);
-  if (t < 0.62) return 1 + 0.14 * ((t - 0.55) / 0.07);
-  if (t < 0.78) return 1.14 + (0.97 - 1.14) * ((t - 0.62) / 0.16);
-  if (t < 0.9) return 0.97 + (1.02 - 0.97) * ((t - 0.78) / 0.12);
-  return 1.02 + (1 - 1.02) * ((t - 0.9) / 0.1);
-}
-
 /**
- * Marca da welcome: sorriso côncavo + bolinhas (exceção vs HTML) + peça do HTML.
- * Bolinhas só no fim do traço.
+ * Marca da welcome — espelha HTML (5): sorriso M2 28a30… + peça aninhada, sem bolinhas.
+ * Web: transform SVG em string. Nativo: Animated.View (string/matrix no SVG → invalidTransform).
  */
 function HeroLogoMark({
   size,
@@ -108,10 +133,11 @@ function HeroLogoMark({
   /** Preferência conhecida e sem animação — estado final. */
   showFinal: boolean;
 }) {
-  const { colors, isDark } = useTheme();
+  const { isDark, colors } = useTheme();
   const accent = isDark ? colors.primary : "#0b8f8f";
   const draw = useSharedValue(showFinal ? 1 : 0);
   const jump = useSharedValue(showFinal ? 1 : 0);
+  const isWeb = Platform.OS === "web";
 
   useEffect(() => {
     if (showFinal) {
@@ -148,39 +174,71 @@ function HeroLogoMark({
     };
   }, [draw, jump, play, showFinal]);
 
-  const smileD = "M4 26 A28 34 0 0 0 60 26";
-  const smileOrigin = { x: 32, y: 26 };
+  const smileD = "M2 28a30 30 0 0 0 60 0";
 
   const smileProps = useAnimatedProps(() => {
-    const sag = jump.value > 0 ? sampleSag(jump.value) : 1;
     const visible = draw.value > 0.02 ? 1 : 0;
+    // Só traço/opacidade — transform/origin/scale no Path quebram web e nativo.
     return {
       strokeDashoffset: SMILE_LEN * (1 - draw.value),
       opacity: visible,
-      transform: `translate(${smileOrigin.x} ${smileOrigin.y}) scale(1 ${sag}) translate(${-smileOrigin.x} ${-smileOrigin.y})`,
     };
   });
 
-  const dotsProps = useAnimatedProps(() => ({
-    opacity: interpolate(draw.value, [0.85, 1], [0, 1], "clamp"),
-  }));
-
-  const pieceProps = useAnimatedProps(() => {
+  // Web: âncora no centro do corpo; path já traz bracinho no topo.
+  const pieceWebProps = useAnimatedProps(() => {
     const j = sampleJump(jump.value);
     return {
       opacity: j.o,
-      transform: `translate(32 27) translate(0 ${j.ty}) scale(${j.sx} ${j.sy}) translate(-18.6 -15) scale(0.3)`,
+      transform: `translate(${PIECE_REST_X} ${PIECE_REST_Y + j.ty}) scale(${j.sx} ${j.sy}) translate(${PIECE_OFFSET_X} ${PIECE_OFFSET_Y}) scale(${PIECE_SCALE})`,
     };
   });
 
+  // Nativo: View padded + viewBox expandido (abas large-arc ~±24 além do corpo).
+  const unit = size / 64;
+  const bleedPx = MARK_BLEED * unit;
+  const drawSize = size + 2 * bleedPx;
+  const piecePx = PIECE_SIDE * unit;
+  const wrapPx = piecePx * PIECE_PAD;
+  // Canto do viewBox expandido mapeado no mark (corpo 0–100 centrado em REST).
+  const vbOriginMarkX = PIECE_REST_X + PIECE_OFFSET_X + PIECE_VB_MIN * PIECE_SCALE;
+  const vbOriginMarkY = PIECE_REST_Y + PIECE_OFFSET_Y + PIECE_VB_MIN * PIECE_SCALE;
+  const restLeft = vbOriginMarkX * unit - (wrapPx - piecePx) / 2;
+  const restTop = vbOriginMarkY * unit - (wrapPx - piecePx) / 2;
+  const pieceInset = (wrapPx - piecePx) / 2;
+  const pieceViewBox = `${PIECE_VB_MIN} ${PIECE_VB_MIN} ${PIECE_VB_SIZE} ${PIECE_VB_SIZE}`;
+  const markViewBox = `${-MARK_BLEED} ${-MARK_BLEED} ${64 + 2 * MARK_BLEED} ${64 + 2 * MARK_BLEED}`;
+
+  const pieceNativeStyle = useAnimatedStyle(() => {
+    const j = sampleJump(jump.value);
+    return {
+      opacity: j.o,
+      transform: [
+        { translateY: j.ty * unit },
+        { scaleX: j.sx },
+        { scaleY: j.sy },
+      ],
+    };
+  });
+
+  // Box de layout permanece `size` (gap/animação intactos); desenho sangra via bleed absoluto.
   return (
-    <View style={{ width: size, height: size, overflow: "visible" }} accessibilityElementsHidden>
+    <View
+      style={{ width: size, height: size, overflow: "visible" }}
+      collapsable={false}
+      accessibilityElementsHidden
+    >
       <Svg
-        viewBox="0 0 64 64"
-        width={size}
-        height={size}
+        viewBox={markViewBox}
+        width={drawSize}
+        height={drawSize}
         fill="none"
-        style={{ overflow: "visible" }}
+        style={{
+          overflow: "visible",
+          position: "absolute",
+          left: -bleedPx,
+          top: -bleedPx,
+        }}
       >
         <AnimatedPath
           d={smileD}
@@ -190,12 +248,36 @@ function HeroLogoMark({
           strokeDasharray={`${SMILE_LEN} ${SMILE_LEN}`}
           animatedProps={smileProps}
         />
-        <AnimatedCircle cx="4" cy="26" r="3.5" fill={accent} animatedProps={dotsProps} />
-        <AnimatedCircle cx="60" cy="26" r="3.5" fill={accent} animatedProps={dotsProps} />
-        <AnimatedG animatedProps={pieceProps}>
-          <Path d={HERO_PIECE_D} fill={accent} />
-        </AnimatedG>
+        {isWeb ? (
+          <AnimatedG animatedProps={pieceWebProps}>
+            <Path d={HERO_PIECE_D} fill={accent} />
+          </AnimatedG>
+        ) : null}
       </Svg>
+      {!isWeb ? (
+        <Animated.View
+          pointerEvents="none"
+          collapsable={false}
+          style={[
+            {
+              position: "absolute",
+              left: restLeft,
+              top: restTop,
+              width: wrapPx,
+              height: wrapPx,
+              overflow: "visible",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: pieceInset,
+            },
+            pieceNativeStyle,
+          ]}
+        >
+          <Svg width={piecePx} height={piecePx} viewBox={pieceViewBox}>
+            <Path d={HERO_PIECE_D} fill={accent} />
+          </Svg>
+        </Animated.View>
+      ) : null}
     </View>
   );
 }

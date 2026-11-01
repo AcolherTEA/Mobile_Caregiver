@@ -65,6 +65,7 @@ export default function ChildrenScreen() {
   const setSelected = usePatientStore((s) => s.setSelectedPatientId);
   const selectedId = usePatientStore((s) => s.selectedPatientId);
   const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
   const [form, setForm] = useState(resetCreateForm);
 
   const patientsQuery = useQuery({
@@ -175,6 +176,10 @@ export default function ChildrenScreen() {
   }
 
   const patientRows = pageContent(patientsQuery.data);
+  const searchNorm = search.trim().toLowerCase();
+  const filteredRows = searchNorm
+    ? patientRows.filter((p) => p.fullName.toLowerCase().includes(searchNorm))
+    : patientRows;
   const selected = patientRows.find((p) => p.id === selectedId);
 
   return (
@@ -204,15 +209,35 @@ export default function ChildrenScreen() {
         <ChevronRight size={18} color={colors.muted} />
       </Pressable>
 
+      <Pressable
+        style={styles.addCard}
+        onPress={() => setShowForm(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Adicionar criança"
+      >
+        <Plus size={22} color={colors.primary} />
+        <Text style={styles.addText}>Adicionar criança</Text>
+      </Pressable>
+
       <Text style={styles.sectionLabel}>Minhas crianças</Text>
+      <Field
+        label="Buscar pelo nome"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Digite o nome"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
 
       <FlatList
-        data={patientRows}
+        data={filteredRows}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ gap: 10, paddingBottom: 120 }}
+        contentContainerStyle={{ gap: 10, paddingBottom: 120, paddingTop: 8 }}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            Nenhuma criança ainda. Cadastre ou aguarde o convite do médico.
+            {patientRows.length === 0
+              ? "Nenhuma criança ainda. Cadastre ou aguarde o convite do médico."
+              : "Nenhuma criança com esse nome."}
           </Text>
         }
         renderItem={({ item, index }) => {
@@ -306,12 +331,6 @@ export default function ChildrenScreen() {
             </View>
           );
         }}
-        ListFooterComponent={
-          <Pressable style={styles.addCard} onPress={() => setShowForm(true)}>
-            <Plus size={22} color={colors.primary} />
-            <Text style={styles.addText}>Adicionar criança</Text>
-          </Pressable>
-        }
       />
 
       <View style={styles.footer}>
@@ -492,12 +511,12 @@ function makeStyles(c: ThemeColors) {
       borderStyle: "dashed",
       borderColor: c.line,
       borderRadius: 18,
-      padding: 18,
+      padding: 14,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
-      marginTop: 4,
+      marginBottom: 12,
     },
     addText: { color: c.primary, fontWeight: "600", fontSize: 13 },
     footer: {

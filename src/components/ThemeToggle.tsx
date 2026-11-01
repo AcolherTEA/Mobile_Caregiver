@@ -2,18 +2,19 @@ import { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
 
-import { radius, type ThemeColors } from "../theme";
+import { type ThemeColors } from "../theme";
 import { useTheme } from "../theme/ThemeProvider";
 
 type Props = {
   compact?: boolean;
 };
 
-/** Toggle sol / lua — opção ativa destacada com primarySoft. */
+/** Toggle sol / lua — opção ativa com círculo do tamanho do ícone. */
 export function ThemeToggle({ compact }: Props) {
   const { colors, isDark, setPreference } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const icon = compact ? 14 : 15;
+  const icon = compact ? 14 : 16;
+  const segSize = compact ? 24 : 28;
+  const styles = useMemo(() => makeStyles(colors, segSize), [colors, segSize]);
 
   return (
     <Pressable
@@ -42,24 +43,27 @@ export function ThemeToggle({ compact }: Props) {
   );
 }
 
-function makeStyles(c: ThemeColors) {
+function makeStyles(c: ThemeColors, segSize: number) {
+  const radius = segSize / 2;
   return StyleSheet.create({
     track: {
       flexDirection: "row",
       alignItems: "center",
       gap: 2,
       padding: 3,
-      borderRadius: radius.pill,
+      borderRadius: (segSize + 6) / 2,
       borderWidth: 1,
       borderColor: c.line,
       backgroundColor: c.soft,
+      overflow: "hidden",
     },
     seg: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.pill,
+      width: segSize,
+      height: segSize,
+      borderRadius: radius,
       alignItems: "center",
       justifyContent: "center",
+      overflow: "hidden",
     },
     segActive: {
       backgroundColor: c.primarySoft,

@@ -12,8 +12,9 @@ import {
   Users,
   CalendarHeart,
   Inbox,
+  Smartphone,
 } from "lucide-react-native";
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
@@ -23,8 +24,9 @@ import { ThemeToggle } from "../../../src/components/ThemeToggle";
 import { UnreadDot } from "../../../src/components/UnreadDot";
 import { Avatar } from "../../../src/components/ui";
 import {
+  getConflictingBiometricAccount,
+  isBiometricEnabledForCurrentUser,
   parkSessionForBiometricLogin,
-  syncBiometricVault,
   wipeBiometricLogin,
 } from "../../../src/lib/biometricLogin";
 import {
@@ -32,6 +34,7 @@ import {
   getBiometricCapability,
   type BiometricCapability,
 } from "../../../src/lib/biometrics";
+import { saveBiometricSession } from "../../../src/lib/biometricSession";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { useBiometricStore } from "../../../src/stores/biometricStore";
@@ -40,6 +43,14 @@ import { cardShadowStyle, radius, space, type ThemeColors } from "../../../src/t
 import { useTheme } from "../../../src/theme/ThemeProvider";
 
 const links = [
+  {
+    href: "/(app)/sessions",
+    label: "Sessões ativas",
+    icon: Smartphone,
+    hint: "Dispositivos conectados à conta",
+    dangerHint: false,
+    showUnread: false,
+  },
   {
     href: "/(app)/updates",
     label: "Atualizações",
@@ -105,11 +116,11 @@ export default function ProfileScreen() {
   const session = useAuthStore((s) => s.session);
   const clear = useAuthStore((s) => s.clearSession);
   const clearPatient = usePatientStore((s) => s.setSelectedPatientId);
-  const biometricEnabled = useBiometricStore((s) => s.enabled);
   const setBiometricEnabled = useBiometricStore((s) => s.setEnabled);
   const user = session?.user;
   const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+  const [biometricEnabled, setBiometricEnabledUi] = useState(false);
 
   const updatesSummary = useQuery({
     queryKey: ["caregiver-updates-summary"],
@@ -128,22 +139,62 @@ export default function ProfileScreen() {
     void getBiometricCapability().then(setBioCap);
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === "web") return;
+      void isBiometricEnabledForCurrentUser().then(setBiometricEnabledUi);
+    }, [user?.id]),
+  );
+
+  const activateBiometrics = async () => {
+    if (!session) return;
+    const cap = bioCap ?? (await getBiometricCapability());
+    if (!cap.available || !cap.enrolled) {
+      setBioCap(cap);
+      return;
+    }
+    const auth = await authenticateWithBiometrics(`Ativar ${cap.label}`);
+    if (!auth.success) return;
+    await saveBiometricSession(session);
+    setBiometricEnabled(true);
+    setBiometricEnabledUi(true);
+  };
+
   const onToggleBiometric = async (next: boolean) => {
     if (bioBusy) return;
     setBioBusy(true);
     try {
       if (next) {
-        const cap = bioCap ?? (await getBiometricCapability());
-        if (!cap.available || !cap.enrolled) {
-          setBioCap(cap);
+        if (!session?.user.id) return;
+        const conflict = await getConflictingBiometricAccount(session.user.id);
+        if (conflict) {
+          const who = conflict.fullName || conflict.email || "outra conta";
+          Alert.alert(
+            "Substituir biometria?",
+            `A biometria de ${who} será desativada neste dispositivo. Deseja continuar?`,
+            [
+              { text: "Cancelar", style: "cancel" },
+              {
+                text: "Sim, continuar",
+                onPress: () => {
+                  void (async () => {
+                    setBioBusy(true);
+                    try {
+                      await activateBiometrics();
+                    } finally {
+                      setBioBusy(false);
+                    }
+                  })();
+                },
+              },
+            ],
+          );
           return;
         }
-        const auth = await authenticateWithBiometrics(`Ativar ${cap.label}`);
-        if (!auth.success) return;
-        setBiometricEnabled(true);
-        if (session) await syncBiometricVault(session);
+        await activateBiometrics();
       } else {
         await wipeBiometricLogin();
+        setBiometricEnabledUi(false);
       }
     } finally {
       setBioBusy(false);
@@ -152,12 +203,13 @@ export default function ProfileScreen() {
 
   const onLogout = async () => {
     clearPatient(null);
-    if (biometricEnabled && session) {
-      // Soft logout: sessão fica no aparelho para "Entrar com digital".
+    const bioForMe = await isBiometricEnabledForCurrentUser();
+    if (bioForMe && session) {
+      // Soft logout: sessão desta conta fica no aparelho para "Entrar com digital".
       await parkSessionForBiometricLogin();
     } else {
       await logout().catch(() => undefined);
-      await wipeBiometricLogin();
+      // Não apaga biometria de outra conta no mesmo aparelho.
       clear();
     }
     router.replace("/(auth)/login");
@@ -191,7 +243,7 @@ export default function ProfileScreen() {
               </Text>
               <Text style={styles.rowHint}>
                 {bioCap?.message ??
-                  "Na próxima vez, entre com digital/Face ID na tela de login. A biometria não é enviada ao servidor."}
+                  "Na próxima vez, entre com digital/Face ID na tela de login. Só uma conta por aparelho. A biometria não é enviada ao servidor."}
               </Text>
             </View>
             <Switch

@@ -7,7 +7,7 @@ import { clearBiometricSession } from "../lib/biometricSession";
 const STORAGE_KEY = "acolher-caregiver-biometric";
 
 type BiometricState = {
-  /** Preferência: permitir entrar de novo com biometria (sessão no aparelho). */
+  /** Slot biométrico do aparelho está ativo (uma conta). */
   enabled: boolean;
   hydrated: boolean;
   setHydrated: (value: boolean) => void;

@@ -1,5 +1,6 @@
 import { apiFetch, ApiError } from "./client";
 import type {
+  AuthSessionInfo,
   AuthTokensResponse,
   LegalTermVersionResponse,
   MessageResponse,
@@ -127,6 +128,16 @@ export async function logout(): Promise<void> {
   } catch {
     /* sessão local limpa mesmo se a API falhar */
   }
+}
+
+export async function listAuthSessions(): Promise<AuthSessionInfo[]> {
+  return apiFetch<AuthSessionInfo[]>("/api/v1/auth/sessions");
+}
+
+export async function revokeAuthSession(sessionId: string): Promise<void> {
+  await apiFetch(`/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+  });
 }
 
 export async function getGoogleAuthorizeUrl(platform: "mobile" | "web" = "mobile"): Promise<string> {

@@ -36,16 +36,21 @@ async function refreshAccessToken(): Promise<string> {
       .then(async (response): Promise<string> => {
         if (!response.ok) {
           if (response.status === 401 || response.status === 403) {
+            const failedUserId = session.user.id;
             useAuthStore.getState().clearSession();
-            const { wipeBiometricLogin } = await import("../lib/biometricLogin");
-            await wipeBiometricLogin();
+            const { getBiometricMeta } = await import("../lib/biometricSession");
+            const meta = await getBiometricMeta();
+            if (meta?.userId === failedUserId) {
+              const { wipeBiometricLogin } = await import("../lib/biometricLogin");
+              await wipeBiometricLogin();
+            }
           }
           return "";
         }
         const data = (await response.json()) as AuthTokensResponse;
-        const session = useAuthStore.getState().setSessionFromResponse(data);
+        const nextSession = useAuthStore.getState().setSessionFromResponse(data);
         const { syncBiometricVault } = await import("../lib/biometricLogin");
-        await syncBiometricVault(session);
+        await syncBiometricVault(nextSession);
         return data.accessToken ?? "";
       })
       .finally(() => {

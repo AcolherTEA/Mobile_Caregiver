@@ -1,5 +1,4 @@
 import { Link, router } from "expo-router";
-import { Fingerprint } from "lucide-react-native";
 import { useEffect, useState, useMemo } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -15,6 +14,7 @@ import {
   resendVerification,
 } from "../../src/api/auth";
 import type { AuthTokensResponse, LegalTermVersionResponse } from "../../src/api/types";
+import { BiometricLoginButton } from "../../src/components/BiometricLoginButton";
 import { Logo } from "../../src/components/Logo";
 import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
@@ -32,14 +32,22 @@ import {
   canOfferBiometricLogin,
   loginWithBiometrics,
   syncBiometricVault,
+  type BiometricLoginOffer,
 } from "../../src/lib/biometricLogin";
 import { isGoogleConsentRequired, signInWithGoogle } from "../../src/lib/googleAuth";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
+import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
 type PendingGoogle = { ticket: string; terms: LegalTermVersionResponse[] };
+
+const emptyBioOffer: BiometricLoginOffer = {
+  offer: false,
+  label: "Biometria",
+  account: null,
+};
 
 export default function LoginScreen() {
   const { colors, isDark } = useTheme();
@@ -47,6 +55,7 @@ export default function LoginScreen() {
 
   const toast = useToast();
   const setSession = useAuthStore((s) => s.setSessionFromResponse);
+  const clearPatient = usePatientStore((s) => s.setSelectedPatientId);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,17 +63,20 @@ export default function LoginScreen() {
   const [accepted, setAccepted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [pendingGoogle, setPendingGoogle] = useState<PendingGoogle | null>(null);
-  const [bioOffer, setBioOffer] = useState<{ offer: boolean; label: string }>({
-    offer: false,
-    label: "Biometria",
-  });
+  const [bioOffer, setBioOffer] = useState<BiometricLoginOffer>(emptyBioOffer);
+  const [bioBusy, setBioBusy] = useState(false);
+
+  const refreshBioOffer = () => {
+    void canOfferBiometricLogin().then(setBioOffer);
+  };
 
   useEffect(() => {
     if (Platform.OS === "web") return;
-    void canOfferBiometricLogin().then((r) => setBioOffer({ offer: r.offer, label: r.label }));
+    refreshBioOffer();
   }, []);
 
   const finish = async (tokens: AuthTokensResponse) => {
+    clearPatient(null);
     const session = setSession(tokens);
     await syncBiometricVault(session);
     void registerPushTokenWithApi();
@@ -73,19 +85,21 @@ export default function LoginScreen() {
     router.replace("/");
   };
 
+  const formBusy = busy || bioBusy;
+
   const onBiometric = async () => {
-    setBusy(true);
+    setBioBusy(true);
     try {
       const result = await loginWithBiometrics();
       if (!result.ok) {
         toast.error(result.error);
-        void canOfferBiometricLogin().then((r) => setBioOffer({ offer: r.offer, label: r.label }));
+        refreshBioOffer();
         return;
       }
       void registerPushTokenWithApi();
       router.replace("/");
     } finally {
-      setBusy(false);
+      setBioBusy(false);
     }
   };
 
@@ -196,19 +210,7 @@ export default function LoginScreen() {
         <Title style={{ marginTop: 16 }}>Bem-vindo de volta</Title>
         <Muted style={{ marginTop: 7, marginBottom: 8 }}>Entre para continuar o dia da criança.</Muted>
 
-        {bioOffer.offer ? (
-          <>
-            <Button onPress={() => void onBiometric()} disabled={busy}>
-              <Fingerprint size={20} color={colors.onPrimary} strokeWidth={2.2} />
-              <Text style={styles.bioLabel}>
-                {busy ? "Aguardando…" : `Entrar com ${bioOffer.label}`}
-              </Text>
-            </Button>
-            <Divider />
-          </>
-        ) : null}
-
-        <Button secondary onPress={onGoogle} disabled={busy}>
+        <Button secondary onPress={onGoogle} disabled={formBusy}>
           <Text style={styles.googleG}>G</Text>
           <Text style={styles.googleLabel}>{busy ? "Aguarde…" : "Continuar com Google"}</Text>
         </Button>
@@ -226,11 +228,24 @@ export default function LoginScreen() {
           Esqueci minha senha
         </Link>
         <View style={{ marginTop: 20 }}>
-          <Button label={busy ? "Aguarde…" : "Entrar"} onPress={onSubmit} disabled={busy} />
+          <Button label={busy ? "Aguarde…" : "Entrar"} onPress={onSubmit} disabled={formBusy} />
         </View>
         <Link href="/(auth)/signup" style={styles.link}>
           Criar conta
         </Link>
+
+        {bioOffer.offer && bioOffer.account ? (
+          <View style={styles.bioBlock}>
+            <Divider label="ou" />
+            <BiometricLoginButton
+              label={bioOffer.label}
+              account={bioOffer.account}
+              busy={bioBusy}
+              disabled={formBusy}
+              onPress={() => void onBiometric()}
+            />
+          </View>
+        ) : null}
       </KeyboardForm>
 
       <TermsConsentModal
@@ -275,7 +290,7 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       marginTop: 16,
       fontSize: 12,
     },
-    bioLabel: { color: c.onPrimary, fontWeight: "700", fontSize: 15 },
+    bioBlock: { marginTop: 8 },
     googleG: {
       fontSize: 22,
       fontWeight: "800",

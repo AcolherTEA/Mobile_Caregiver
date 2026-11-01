@@ -36,6 +36,17 @@ export type MessageResponse = {
   message: string;
 };
 
+export type AuthSessionInfo = {
+  sessionId: string;
+  clientId: string;
+  clientLabel: string;
+  userAgent?: string | null;
+  ipAddress?: string | null;
+  createdAt: string;
+  lastActivityAt: string;
+  current: boolean;
+};
+
 export type LegalTermVersionResponse = {
   termVersionId: string;
   termCode: string;

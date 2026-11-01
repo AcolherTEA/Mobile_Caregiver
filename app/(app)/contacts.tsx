@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -12,6 +12,7 @@ import {
   updateCareContact,
   type CareContact,
 } from "../../src/api/careNetwork";
+import { getPatient } from "../../src/api/patients";
 import { PageSkeleton } from "../../src/components/Skeleton";
 import { useToast } from "../../src/components/Toast";
 import {
@@ -26,6 +27,12 @@ import { initials } from "../../src/local/careData";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
+
+function isMissingValue(value?: string | null): boolean {
+  const v = (value ?? "").trim();
+  if (!v) return true;
+  return v.toUpperCase() === "PENDENTE" || v === "-";
+}
 
 export default function ContactsScreen() {
   const { colors, softTone } = useTheme();
@@ -45,6 +52,12 @@ export default function ContactsScreen() {
   const contactsQuery = useQuery({
     queryKey: ["care-contacts", patientId],
     queryFn: () => listCareContacts(patientId!),
+    enabled: !!patientId,
+  });
+
+  const patientQuery = useQuery({
+    queryKey: ["patient", patientId],
+    queryFn: () => getPatient(patientId!),
     enabled: !!patientId,
   });
 
@@ -106,7 +119,7 @@ export default function ContactsScreen() {
       </SafeAreaView>
     );
   }
-  if (contactsQuery.isLoading) {
+  if (contactsQuery.isLoading || patientQuery.isLoading) {
     return (
       <PageSkeleton
         variant="list"
@@ -115,6 +128,21 @@ export default function ContactsScreen() {
       />
     );
   }
+
+  const patient = patientQuery.data;
+  const emergencyName = patient?.emergencyContactName ?? "";
+  const emergencyPhone = patient?.emergencyContactPhone ?? "";
+  const emergencyRelation = patient?.emergencyContactRelation ?? "";
+  const hasEmergency =
+    !isMissingValue(emergencyName) && !isMissingValue(emergencyPhone);
+  const careContacts = contactsQuery.data ?? [];
+
+  const goEditEmergency = () => {
+    router.push({
+      pathname: "/(app)/child-profile",
+      params: { patientId },
+    });
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -128,7 +156,55 @@ export default function ContactsScreen() {
           }
           onBack={() => router.back()}
         />
-        {(contactsQuery.data ?? []).map((c) => (
+
+        <Text style={styles.section}>Contato de emergência</Text>
+        {hasEmergency ? (
+          <View style={styles.card}>
+            <View style={[styles.avatar, { backgroundColor: softTone.primary.bg }]}>
+              <Text style={{ color: softTone.primary.fg, fontWeight: "700" }}>
+                {initials(emergencyName)}
+              </Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>{emergencyName}</Text>
+              <Text style={styles.meta}>
+                {emergencyRelation?.trim() || "Emergência"}
+                {" · ficha da criança"}
+              </Text>
+              <View style={styles.actions}>
+                <Pressable onPress={() => Linking.openURL(`tel:${emergencyPhone}`)}>
+                  <Text style={styles.link}>Ligar</Text>
+                </Pressable>
+                <Pressable onPress={() => Linking.openURL(`sms:${emergencyPhone}`)}>
+                  <Text style={styles.link}>SMS</Text>
+                </Pressable>
+                <Pressable onPress={goEditEmergency}>
+                  <Text style={styles.link}>Editar na ficha</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.name}>Não cadastrado</Text>
+              <Text style={styles.meta}>
+                Complete o contato de emergência na ficha da criança.
+              </Text>
+              <View style={styles.actions}>
+                <Pressable onPress={goEditEmergency}>
+                  <Text style={styles.link}>Completar na ficha</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        )}
+
+        <Text style={styles.section}>Rede (avisos em crise)</Text>
+        {careContacts.length === 0 ? (
+          <Text style={styles.emptyHint}>Nenhum contato extra ainda.</Text>
+        ) : null}
+        {careContacts.map((c) => (
           <View key={c.id} style={styles.card}>
             <View style={[styles.avatar, { backgroundColor: softTone.primary.bg }]}>
               <Text style={{ color: softTone.primary.fg, fontWeight: "700" }}>{initials(c.name)}</Text>
@@ -206,36 +282,36 @@ export default function ContactsScreen() {
 
 function makeStyles(c: ThemeColors) {
   return StyleSheet.create({
-  safe: { flex: 1, backgroundColor: c.bg },
-  scroll: {
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
-    paddingBottom: 40,
-    gap: 12,
-  },
-  hint: { color: c.muted },
-  card: {
-    flexDirection: "row",
-    gap: 12,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: c.inputBorder,
-    backgroundColor: c.softBrand,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  name: { fontWeight: "700", color: c.textStrong, fontSize: 14 },
-  meta: { fontSize: 11, color: c.muted, marginTop: 2 },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 8 },
-  link: { color: c.primary, fontWeight: "600", fontSize: 12 },
-  section: { fontWeight: "800", color: c.primary, marginTop: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-});
+    safe: { flex: 1, backgroundColor: c.bg },
+    scroll: {
+      paddingHorizontal: space.lg,
+      paddingTop: space.sm,
+      paddingBottom: 40,
+      gap: 12,
+    },
+    hint: { color: c.muted },
+    emptyHint: { color: c.muted, fontSize: 13, marginTop: -4 },
+    card: {
+      flexDirection: "row",
+      gap: 12,
+      padding: 14,
+      borderRadius: 16,
+      borderWidth: 1.5,
+      borderColor: c.inputBorder,
+      backgroundColor: c.softBrand,
+    },
+    avatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    name: { fontWeight: "700", color: c.textStrong, fontSize: 14 },
+    meta: { fontSize: 11, color: c.muted, marginTop: 2 },
+    actions: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 8 },
+    link: { color: c.primary, fontWeight: "600", fontSize: 12 },
+    section: { fontWeight: "800", color: c.primary, marginTop: 8 },
+    row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  });
 }
-
