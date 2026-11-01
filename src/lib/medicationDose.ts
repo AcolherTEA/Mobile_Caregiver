@@ -20,14 +20,32 @@ export function unitLabel(code?: DoseUnit | null) {
   return DOSE_UNITS.find((u) => u.code === code)?.label ?? "";
 }
 
-/** Exibe "3 gotas" mesmo quando a API guarda dose="3" e doseUnit="DROP". */
-/** Curso contínuo ou “até DD/MM” (calendário Fortaleza). */
+/** Doses previstas para FIXED_DAYS + EVERY_N_HOURS. */
+export function plannedIntervalDoses(
+  durationDays?: number | null,
+  intervalHours?: number | null,
+): number {
+  if (!durationDays || !intervalHours || durationDays < 1 || intervalHours < 1) return 0;
+  return Math.ceil((durationDays * 24) / intervalHours);
+}
+
+/** Curso contínuo, por ciclos (intervalo) ou “até DD/MM” (calendário Fortaleza). */
 export function formatMedicationCourse(med: {
   courseType?: string | null;
   durationDays?: number | null;
   endsAt?: string | null;
+  scheduleMode?: string | null;
+  intervalHours?: number | null;
 }): string {
   if (med.courseType === "FIXED_DAYS") {
+    if (
+      med.scheduleMode === "EVERY_N_HOURS" &&
+      med.durationDays &&
+      med.intervalHours
+    ) {
+      const planned = plannedIntervalDoses(med.durationDays, med.intervalHours);
+      return `${med.durationDays} dias · a cada ${med.intervalHours}h (≈ ${planned} doses)`;
+    }
     if (med.endsAt) {
       const day = fortalezaDateKey(med.endsAt);
       const [, m, d] = day.split("-");

@@ -116,6 +116,10 @@ function buildIntervalSlots(
     });
   }
 
+  if (med.active === false) {
+    return slots;
+  }
+
   const dueIso = med.nextDueAt ?? null;
   if (dueIso) {
     const dueDate = fortalezaDateKey(dueIso);
@@ -160,6 +164,11 @@ export function courseWindowForDay(
   if (med.startsAt) {
     const startDay = fortalezaDateKey(med.startsAt);
     if (startDay && dayKey < startDay) return "not_started";
+  }
+  // FIXED_DAYS + EVERY_N_HOURS: corte por doses (active/nextDueAt), não por endsAt calendário.
+  if (med.scheduleMode === "EVERY_N_HOURS" && med.courseType === "FIXED_DAYS") {
+    if (med.active === false) return "ended";
+    return "ok";
   }
   const hasFixedEnd =
     med.courseType === "FIXED_DAYS" || (med.endsAt != null && med.endsAt !== "");
