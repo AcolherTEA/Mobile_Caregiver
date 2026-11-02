@@ -19,6 +19,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { logout } from "../../../src/api/auth";
 import { getCaregiverUpdateSummary } from "../../../src/api/updates";
+import { ConfirmModal } from "../../../src/components/ConfirmModal";
 import { Logo } from "../../../src/components/Logo";
 import { ThemeToggle } from "../../../src/components/ThemeToggle";
 import { UnreadDot } from "../../../src/components/UnreadDot";
@@ -26,6 +27,7 @@ import { Avatar } from "../../../src/components/ui";
 import {
   getConflictingBiometricAccount,
   isBiometricEnabledForCurrentUser,
+  parkSessionForBiometricLogin,
   wipeBiometricLogin,
 } from "../../../src/lib/biometricLogin";
 import {
@@ -33,7 +35,10 @@ import {
   getBiometricCapability,
   type BiometricCapability,
 } from "../../../src/lib/biometrics";
-import { saveBiometricSession } from "../../../src/lib/biometricSession";
+import {
+  discardLegacyVault,
+  saveBiometricSession,
+} from "../../../src/lib/biometricSession";
 import { initials } from "../../../src/local/careData";
 import { useAuthStore } from "../../../src/stores/authStore";
 import { useBiometricStore } from "../../../src/stores/biometricStore";
@@ -119,6 +124,8 @@ export default function ProfileScreen() {
   const user = session?.user;
   const [bioCap, setBioCap] = useState<BiometricCapability | null>(null);
   const [bioBusy, setBioBusy] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const [biometricEnabled, setBiometricEnabledUi] = useState(false);
 
   const updatesSummary = useQuery({
@@ -155,6 +162,8 @@ export default function ProfileScreen() {
     const auth = await authenticateWithBiometrics(`Ativar ${cap.label}`);
     if (!auth.success) return;
     await saveBiometricSession(session);
+    // Apaga legado ACCESS_CONTROL sem ler (evita 2º prompt).
+    await discardLegacyVault();
     setBiometricEnabled(true);
     setBiometricEnabledUi(true);
   };
@@ -200,17 +209,62 @@ export default function ProfileScreen() {
     }
   };
 
-  const onLogout = async () => {
-    clearPatient(null);
-    // AUTH-002: Sair sempre revoga no servidor (sem soft-park com sessão ACTIVE).
-    await logout().catch(() => undefined);
-    const bioForMe = await isBiometricEnabledForCurrentUser();
-    if (bioForMe) {
-      await wipeBiometricLogin();
-    }
-    clear();
+  const finishLogoutToLogin = () => {
+    setLogoutModalOpen(false);
+    setLogoutBusy(false);
     router.replace("/(auth)/login");
   };
+
+  /** Mantém vault biométrico (login rápido) — não revoga no servidor. */
+  const logoutKeepBiometrics = async () => {
+    if (logoutBusy) return;
+    setLogoutBusy(true);
+    try {
+      clearPatient(null);
+      const parked = await parkSessionForBiometricLogin();
+      if (!parked) {
+        await logout().catch(() => undefined);
+        clear();
+      }
+      finishLogoutToLogin();
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
+
+  /** Revoga sessão neste aparelho e remove biometria. */
+  const logoutEndDeviceSession = async () => {
+    if (logoutBusy) return;
+    setLogoutBusy(true);
+    try {
+      clearPatient(null);
+      await logout().catch(() => undefined);
+      await wipeBiometricLogin();
+      setBiometricEnabledUi(false);
+      clear();
+      finishLogoutToLogin();
+    } finally {
+      setLogoutBusy(false);
+    }
+  };
+
+  const onLogout = async () => {
+    const bioForMe = await isBiometricEnabledForCurrentUser();
+    if (!bioForMe) {
+      clearPatient(null);
+      await logout().catch(() => undefined);
+      clear();
+      finishLogoutToLogin();
+      return;
+    }
+    setLogoutModalOpen(true);
+  };
+
+  const bioLabel = bioCap?.label ?? "biometria";
+  const logoutMessage =
+    `Manter login rápido: você volta com ${bioLabel.toLowerCase()} neste aparelho.\n\n` +
+    "Encerrar neste aparelho: remove a sessão e desativa a biometria aqui " +
+    "(use em celular compartilhado ou se não quiser mais o login rápido).";
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -293,7 +347,7 @@ export default function ProfileScreen() {
 
         <Pressable
           style={({ pressed }) => [styles.logoutBtn, pressed && { opacity: 0.88 }]}
-          onPress={onLogout}
+          onPress={() => void onLogout()}
           accessibilityRole="button"
           accessibilityLabel="Sair"
         >
@@ -301,6 +355,22 @@ export default function ProfileScreen() {
           <Text style={styles.logout}>Sair</Text>
         </Pressable>
       </ScrollView>
+
+      <ConfirmModal
+        visible={logoutModalOpen}
+        title="Como deseja sair?"
+        message={logoutMessage}
+        confirmLabel="Manter login rápido"
+        altLabel="Encerrar neste aparelho"
+        altDestructive
+        cancelLabel="Cancelar"
+        confirming={logoutBusy}
+        onConfirm={() => void logoutKeepBiometrics()}
+        onAlt={() => void logoutEndDeviceSession()}
+        onCancel={() => {
+          if (!logoutBusy) setLogoutModalOpen(false);
+        }}
+      />
     </SafeAreaView>
   );
 }

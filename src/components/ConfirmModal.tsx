@@ -16,6 +16,10 @@ type Props = {
   destructive?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Terceira ação opcional (ex.: “Encerrar neste aparelho”). */
+  altLabel?: string;
+  onAlt?: () => void;
+  altDestructive?: boolean;
 };
 
 export function ConfirmModal({
@@ -28,6 +32,9 @@ export function ConfirmModal({
   destructive,
   onConfirm,
   onCancel,
+  altLabel,
+  onAlt,
+  altDestructive,
 }: Props) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -40,11 +47,20 @@ export function ConfirmModal({
           <Text style={styles.message}>{message}</Text>
           <View style={styles.actions}>
             <Button
-              label={confirming ? "Removendo…" : confirmLabel}
+              label={confirming ? "Aguarde…" : confirmLabel}
               onPress={onConfirm}
               disabled={confirming}
               tone={destructive ? "red" : "primary"}
             />
+            {altLabel && onAlt ? (
+              <Button
+                label={altLabel}
+                onPress={onAlt}
+                disabled={confirming}
+                tone={altDestructive ? "red" : "primary"}
+                secondary={!altDestructive}
+              />
+            ) : null}
             <Button
               label={cancelLabel}
               secondary

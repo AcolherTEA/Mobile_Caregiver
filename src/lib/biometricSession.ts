@@ -3,7 +3,14 @@ import { Platform } from "react-native";
 
 import type { AuthSession } from "../stores/authStore";
 
-const VAULT_KEY = "acolher-caregiver-biometric-session";
+/** Vault atual — sem ACCESS_CONTROL (gate = LocalAuthentication na UI). */
+const VAULT_KEY = "acolher-caregiver-biometric-session-v2";
+/**
+ * Vault antigo gravado com requireAuthentication no set.
+ * Nunca ler no caminho quente (mount/offer) — o SO pede digital.
+ * Só migrar depois de LocalAuth bem-sucedido.
+ */
+const LEGACY_VAULT_KEY = "acolher-caregiver-biometric-session";
 const META_KEY = "acolher-caregiver-biometric-meta";
 const MULTI_INDEX_KEY = "acolher-caregiver-biometric-accounts";
 
@@ -13,51 +20,21 @@ export type BiometricAccountMeta = {
   email: string;
 };
 
-type MultiAccountMeta = BiometricAccountMeta & { lastUsedAt?: number };
-
-type AccountIndex = {
-  accounts: MultiAccountMeta[];
-};
-
-async function secureGet(
-  key: string,
-  requireAuth = false,
-): Promise<string | null> {
+async function secureGet(key: string): Promise<string | null> {
   if (Platform.OS === "web") return null;
   try {
     const SecureStore = await import("expo-secure-store");
-    return SecureStore.getItemAsync(
-      key,
-      requireAuth
-        ? {
-            requireAuthentication: true,
-            authenticationPrompt: "Desbloquear sessão Acolher TEA",
-          }
-        : undefined,
-    );
+    return SecureStore.getItemAsync(key);
   } catch {
     return null;
   }
 }
 
-async function secureSet(
-  key: string,
-  value: string,
-  requireAuth = false,
-): Promise<void> {
+async function secureSet(key: string, value: string): Promise<void> {
   if (Platform.OS === "web") return;
   try {
     const SecureStore = await import("expo-secure-store");
-    await SecureStore.setItemAsync(
-      key,
-      value,
-      requireAuth
-        ? {
-            requireAuthentication: true,
-            authenticationPrompt: "Desbloquear sessão Acolher TEA",
-          }
-        : undefined,
-    );
+    await SecureStore.setItemAsync(key, value);
   } catch {
     /* ignore */
   }
@@ -108,95 +85,16 @@ function metaFromSession(session: AuthSession): BiometricAccountMeta {
   };
 }
 
-let migratePromise: Promise<void> | null = null;
-
-/**
- * Consolida multi-conta / vaults por userId em um único slot + meta pública.
- * Mantém a conta de lastUsedAt mais recente.
- */
-export async function migrateToSingleBiometricSlot(): Promise<void> {
-  if (Platform.OS === "web") return;
-  if (!migratePromise) {
-    migratePromise = (async () => {
-      const existingMeta = await AsyncStorage.getItem(META_KEY);
-      const existingVault = await secureGet(VAULT_KEY);
-      if (existingMeta && existingVault) {
-        // Já no modelo single; só limpa restos multi se houver.
-        await cleanupMultiAccountRemnants();
-        return;
-      }
-
-      let winnerSession: AuthSession | null = null;
-      let winnerMeta: BiometricAccountMeta | null = null;
-
-      try {
-        const indexRaw = await AsyncStorage.getItem(MULTI_INDEX_KEY);
-        if (indexRaw) {
-          const parsed: unknown = JSON.parse(indexRaw);
-          const accounts =
-            parsed && typeof parsed === "object" && Array.isArray((parsed as AccountIndex).accounts)
-              ? (parsed as AccountIndex).accounts.filter(
-                  (a) => a && typeof a.userId === "string",
-                )
-              : [];
-          accounts.sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
-          for (const account of accounts) {
-            const raw = await secureGet(vaultKeyForUser(account.userId));
-            if (!raw) continue;
-            try {
-              const sessionParsed: unknown = JSON.parse(raw);
-              if (isSession(sessionParsed)) {
-                winnerSession = sessionParsed;
-                winnerMeta = {
-                  userId: account.userId,
-                  fullName: account.fullName ?? sessionParsed.user.fullName ?? "",
-                  email: account.email ?? sessionParsed.user.email ?? "",
-                };
-                break;
-              }
-            } catch {
-              /* next */
-            }
-          }
-        }
-      } catch {
-        /* ignore */
-      }
-
-      if (!winnerSession) {
-        const raw = await secureGet(VAULT_KEY);
-        if (raw) {
-          try {
-            const parsed: unknown = JSON.parse(raw);
-            if (isSession(parsed)) {
-              winnerSession = parsed;
-              winnerMeta = metaFromSession(parsed);
-            }
-          } catch {
-            /* ignore */
-          }
-        }
-      }
-
-      if (winnerSession && winnerMeta) {
-        await secureSet(VAULT_KEY, JSON.stringify(winnerSession));
-        await AsyncStorage.setItem(META_KEY, JSON.stringify(winnerMeta));
-      }
-
-      await cleanupMultiAccountRemnants();
-    })();
-  }
-  await migratePromise;
-}
-
 async function cleanupMultiAccountRemnants(): Promise<void> {
   try {
     const indexRaw = await AsyncStorage.getItem(MULTI_INDEX_KEY);
     if (indexRaw) {
       const parsed: unknown = JSON.parse(indexRaw);
       const accounts =
-        parsed && typeof parsed === "object" && Array.isArray((parsed as AccountIndex).accounts)
-          ? (parsed as AccountIndex).accounts
+        parsed &&
+        typeof parsed === "object" &&
+        Array.isArray((parsed as { accounts?: unknown }).accounts)
+          ? ((parsed as { accounts: Array<{ userId?: string }> }).accounts ?? [])
           : [];
       for (const account of accounts) {
         if (account?.userId) {
@@ -210,8 +108,8 @@ async function cleanupMultiAccountRemnants(): Promise<void> {
   await AsyncStorage.removeItem(MULTI_INDEX_KEY);
 }
 
+/** Meta pública — só AsyncStorage; nunca toca SecureStore (sem prompt no mount). */
 export async function getBiometricMeta(): Promise<BiometricAccountMeta | null> {
-  await migrateToSingleBiometricSlot();
   try {
     const raw = await AsyncStorage.getItem(META_KEY);
     if (!raw) return null;
@@ -222,18 +120,23 @@ export async function getBiometricMeta(): Promise<BiometricAccountMeta | null> {
   }
 }
 
-/** Guarda a sessão no único slot do aparelho (sobrescreve qualquer conta anterior). */
+/** Guarda tokens no vault v2 + meta. Sem requireAuthentication. */
 export async function saveBiometricSession(session: AuthSession): Promise<void> {
   if (Platform.OS === "web") return;
-  await migrateToSingleBiometricSlot();
-  // AUTH-003: vault exige autenticação do SO para gravar/ler tokens.
-  await secureSet(VAULT_KEY, JSON.stringify(session), true);
+  await secureSet(VAULT_KEY, JSON.stringify(session));
   await AsyncStorage.setItem(META_KEY, JSON.stringify(metaFromSession(session)));
+  // Delete sem ler — remove ACCESS_CONTROL legado sem prompt.
+  await discardLegacyVault();
+  await cleanupMultiAccountRemnants();
 }
 
+/**
+ * Lê o vault v2 sem prompt.
+ * Não lê o legado aqui — use `migrateLegacyVaultAfterAuth` após LocalAuth.
+ */
 export async function loadBiometricSession(): Promise<AuthSession | null> {
-  await migrateToSingleBiometricSlot();
-  const raw = await secureGet(VAULT_KEY, true);
+  if (Platform.OS === "web") return null;
+  const raw = await secureGet(VAULT_KEY);
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -243,15 +146,45 @@ export async function loadBiometricSession(): Promise<AuthSession | null> {
   }
 }
 
+/** Apaga slot legado sem ler (evitar prompt). Preferível após activate/save v2. */
+export async function discardLegacyVault(): Promise<void> {
+  await secureDelete(LEGACY_VAULT_KEY);
+}
+
+/**
+ * Após LocalAuthentication bem-sucedida: se não há v2, copia legado → v2 e apaga legado.
+ * Só chamar depois do usuário autenticar (leitura do legado pode pedir digital se ACCESS_CONTROL).
+ */
+export async function migrateLegacyVaultAfterAuth(): Promise<AuthSession | null> {
+  if (Platform.OS === "web") return null;
+  const existing = await loadBiometricSession();
+  if (existing) {
+    await discardLegacyVault();
+    return existing;
+  }
+  try {
+    const raw = await secureGet(LEGACY_VAULT_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isSession(parsed)) return null;
+    await secureSet(VAULT_KEY, raw);
+    await AsyncStorage.setItem(META_KEY, JSON.stringify(metaFromSession(parsed)));
+    await discardLegacyVault();
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** Apaga vault v2, legado e meta (sem precisar autenticar). */
 export async function clearBiometricSession(): Promise<void> {
-  await migrateToSingleBiometricSlot();
   await secureDelete(VAULT_KEY);
+  await secureDelete(LEGACY_VAULT_KEY);
   await AsyncStorage.removeItem(META_KEY);
   await cleanupMultiAccountRemnants();
 }
 
+/** Oferta na UI: só meta pública. */
 export async function hasBiometricSession(): Promise<boolean> {
-  const meta = await getBiometricMeta();
-  if (!meta) return false;
-  return (await loadBiometricSession()) != null;
+  return (await getBiometricMeta()) != null;
 }

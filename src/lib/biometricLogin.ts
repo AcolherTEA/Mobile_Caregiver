@@ -4,12 +4,13 @@ import { refreshAccessToken } from "../api/client";
 import { useAuthStore, type AuthSession } from "../stores/authStore";
 import { useBiometricStore } from "../stores/biometricStore";
 import { usePatientStore } from "../stores/patientStore";
-import { getBiometricCapability } from "./biometrics";
+import { authenticateWithBiometrics, getBiometricCapability } from "./biometrics";
 import {
   clearBiometricSession,
   getBiometricMeta,
   hasBiometricSession,
   loadBiometricSession,
+  migrateLegacyVaultAfterAuth,
   saveBiometricSession,
   type BiometricAccountMeta,
 } from "./biometricSession";
@@ -30,7 +31,10 @@ export async function getConflictingBiometricAccount(
   return meta;
 }
 
-/** Pode mostrar "Entrar com biometria" na tela de login? */
+/**
+ * Pode mostrar "Entrar com biometria"?
+ * Só capability + flag + meta AsyncStorage — zero SecureStore (sem prompt no mount).
+ */
 export async function canOfferBiometricLogin(): Promise<BiometricLoginOffer> {
   if (Platform.OS === "web") {
     return {
@@ -47,12 +51,12 @@ export async function canOfferBiometricLogin(): Promise<BiometricLoginOffer> {
   if (!cap.available || !cap.enrolled) {
     return { offer: false, label: cap.label, account: null, message: cap.message };
   }
-  const hasVault = await hasBiometricSession();
-  const account = hasVault ? await getBiometricMeta() : null;
+  const account = await getBiometricMeta();
+  const hasVault = account != null && (await hasBiometricSession());
   return {
-    offer: hasVault && account != null,
+    offer: hasVault,
     label: cap.label,
-    account,
+    account: hasVault ? account : null,
     message: hasVault
       ? undefined
       : "Faça login com senha uma vez e ative a biometria no Perfil.",
@@ -63,7 +67,6 @@ export async function syncBiometricVault(session: AuthSession | null | undefined
   if (Platform.OS === "web") return;
   if (!session || !useBiometricStore.getState().enabled) return;
   const meta = await getBiometricMeta();
-  // Só atualiza tokens se o slot for desta conta (evita sobrescrever outra sem confirmação).
   if (!meta || meta.userId !== session.user.id) return;
   await saveBiometricSession(session);
 }
@@ -76,8 +79,11 @@ async function refreshParkedSession(session: AuthSession): Promise<AuthSession |
 }
 
 /**
- * Pede biometria ao SO e restaura a sessão guardada no único slot.
- * Não envia impressão digital/rosto ao servidor.
+ * Entrar com biometria — ordem fixa:
+ * 1) checagens sem SecureStore
+ * 2) LocalAuthentication (único prompt)
+ * 3) load vault (+ migrar legado se preciso)
+ * 4) refresh + save
  */
 export async function loginWithBiometrics(): Promise<{ ok: true } | { ok: false; error: string }> {
   if (Platform.OS === "web") {
@@ -86,12 +92,31 @@ export async function loginWithBiometrics(): Promise<{ ok: true } | { ok: false;
   if (!useBiometricStore.getState().enabled) {
     return { ok: false, error: "Ative a biometria no Perfil após entrar." };
   }
-  // AUTH-003: leitura do vault já exige biometria do SO (SecureStore.requireAuthentication).
-  const parked = await loadBiometricSession();
-  if (!parked) {
+  const meta = await getBiometricMeta();
+  if (!meta) {
     return {
       ok: false,
-      error: "Nenhuma sessão salva ou biometria cancelada. Entre com e-mail ou Google primeiro.",
+      error: "Nenhuma sessão salva. Entre com e-mail ou Google e ative a biometria no Perfil.",
+    };
+  }
+
+  const auth = await authenticateWithBiometrics("Entrar no Acolher TEA");
+  if (!auth.success) {
+    return { ok: false, error: auth.error ?? "Autenticação cancelada ou falhou." };
+  }
+
+  let parked = await loadBiometricSession();
+  if (!parked) {
+    parked = await migrateLegacyVaultAfterAuth();
+  } else {
+    void migrateLegacyVaultAfterAuth();
+  }
+  if (!parked) {
+    await clearBiometricSession();
+    useBiometricStore.getState().setEnabled(false);
+    return {
+      ok: false,
+      error: "Sessão biométrica não encontrada. Entre com e-mail ou Google e ative de novo.",
     };
   }
 
@@ -113,6 +138,22 @@ export async function loginWithBiometrics(): Promise<{ ok: true } | { ok: false;
 export async function wipeBiometricLogin(): Promise<void> {
   await clearBiometricSession();
   useBiometricStore.getState().setEnabled(false);
+}
+
+/**
+ * Soft park: grava refresh no vault e limpa a sessão em memória (sem LocalAuth).
+ * Encerrar de verdade: Sessões → Encerrar este aparelho.
+ */
+export async function parkSessionForBiometricLogin(): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+  const session = useAuthStore.getState().session;
+  if (!session || !useBiometricStore.getState().enabled) return false;
+  const meta = await getBiometricMeta();
+  if (!meta || meta.userId !== session.user.id) return false;
+  await saveBiometricSession(session);
+  usePatientStore.getState().setSelectedPatientId(null);
+  useAuthStore.getState().clearSession();
+  return true;
 }
 
 /**

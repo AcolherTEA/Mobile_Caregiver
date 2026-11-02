@@ -16,6 +16,7 @@ import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { useToast } from "../../src/components/Toast";
 import { Button, Field, KeyboardForm, Muted, Title } from "../../src/components/ui";
+import { safeAuthBack } from "../../src/lib/authNavigation";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
 import { font, radius, space, type ThemeColors } from "../../src/theme";
@@ -159,7 +160,7 @@ export default function VerifyEmailScreen() {
       <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+          <Pressable onPress={() => safeAuthBack("/(auth)/login")} style={{ flex: 1 }}>
             <Text style={styles.back}>← Voltar</Text>
           </Pressable>
           <ThemeToggle compact />

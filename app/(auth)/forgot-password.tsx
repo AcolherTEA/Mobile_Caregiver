@@ -15,6 +15,7 @@ import { PuzzleBackground } from "../../src/components/PuzzleBackground";
 import { ThemeToggle } from "../../src/components/ThemeToggle";
 import { useToast } from "../../src/components/Toast";
 import { Button, Field, KeyboardForm, Muted, Title } from "../../src/components/ui";
+import { safeAuthBack } from "../../src/lib/authNavigation";
 import { font, radius, space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
 
@@ -166,7 +167,7 @@ export default function ForgotPasswordScreen() {
       <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+          <Pressable onPress={() => safeAuthBack("/(auth)/login")} style={{ flex: 1 }}>
             <Text style={styles.back}>← Voltar</Text>
           </Pressable>
           <ThemeToggle compact />

@@ -76,7 +76,7 @@ export default function SessionsScreen() {
                 clearPatient(null);
                 await wipeBiometricLogin();
                 clear();
-                router.replace("/(auth)/login");
+                router.replace("/(auth)/welcome");
               } catch {
                 toast.error("Não foi possível encerrar a sessão. Tente de novo.");
               } finally {

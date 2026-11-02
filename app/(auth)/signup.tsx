@@ -23,6 +23,7 @@ import {
   Muted,
   Title,
 } from "../../src/components/ui";
+import { safeAuthBack } from "../../src/lib/authNavigation";
 import { registerPushTokenWithApi } from "../../src/lib/notifications";
 import { useAuthStore } from "../../src/stores/authStore";
 import { space, type ThemeColors } from "../../src/theme";
@@ -161,7 +162,7 @@ export default function SignupScreen() {
       <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+          <Pressable onPress={() => safeAuthBack("/(auth)/welcome")} style={{ flex: 1 }}>
             <Text style={styles.back}>← Voltar</Text>
           </Pressable>
           <ThemeToggle compact />

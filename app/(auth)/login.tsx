@@ -1,6 +1,6 @@
 import { Link, router } from "expo-router";
 import { useEffect, useState, useMemo } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, BackHandler, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
@@ -28,6 +28,7 @@ import {
   Muted,
   Title,
 } from "../../src/components/ui";
+import { safeAuthBack } from "../../src/lib/authNavigation";
 import {
   canOfferBiometricLogin,
   loginWithBiometrics,
@@ -73,6 +74,15 @@ export default function LoginScreen() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     refreshBioOffer();
+  }, []);
+
+  // Após logout o stack pode estar vazio: botão físico não deve sair do app nem emitir GO_BACK.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      safeAuthBack("/(auth)/welcome");
+      return true;
+    });
+    return () => sub.remove();
   }, []);
 
   const finish = async (tokens: AuthTokensResponse) => {
@@ -201,7 +211,7 @@ export default function LoginScreen() {
       <PuzzleBackground />
       <KeyboardForm contentContainerStyle={styles.content}>
         <View style={styles.topBar}>
-          <Pressable onPress={() => router.back()} style={{ flex: 1 }}>
+          <Pressable onPress={() => safeAuthBack("/(auth)/welcome")} style={{ flex: 1 }}>
             <Text style={styles.back}>← Voltar</Text>
           </Pressable>
           <ThemeToggle compact />
