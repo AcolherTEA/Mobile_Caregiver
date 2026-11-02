@@ -104,27 +104,52 @@ export default function ChildProfileScreen() {
     setSupportLevel(p.clinicalProfile?.autismSupportLevel ?? "NOT_INFORMED");
   }, [patientQuery.data]);
 
+  const locked = useMemo(
+    () => new Set(patientQuery.data?.lockedFields ?? []),
+    [patientQuery.data?.lockedFields],
+  );
+  const lock = (field: string) => locked.has(field);
+
   const saveMutation = useMutation({
     mutationFn: () => {
       if (!patientId) throw new Error("Criança não selecionada.");
       const birthIso = dateBrToIso(birthDate);
       if (!birthIso) throw new Error("Data de nascimento inválida.");
-      const phone = phoneBrToDigits(emergencyPhone);
-      if (phone.length < 10) throw new Error("Telefone do contato inválido.");
-      if (!isValidMunicipality(municipality, uf)) {
-        throw new Error("Selecione um município válido.");
-      }
       const diagnosisIso = diagnosisDate ? dateBrToIso(diagnosisDate) : null;
       if (diagnosisConfirmed && diagnosisDate && !diagnosisIso) {
         throw new Error("Data do diagnóstico inválida.");
       }
+      // CHD-001
+      if (diagnosisConfirmed && !diagnosisIso) {
+        throw new Error("Informe a data do diagnóstico quando o diagnóstico estiver confirmado.");
+      }
       const p = patientQuery.data;
+      // DIA-001: campos locked reenviam valor do servidor.
+      let phone: string;
+      if (lock("emergencyContactPhone")) {
+        phone = (p?.emergencyContactPhone ?? "").trim();
+      } else {
+        phone = phoneBrToDigits(emergencyPhone);
+        if (phone.length < 10) throw new Error("Telefone do contato inválido.");
+      }
+      let municipalityValue: string;
+      if (lock("municipality")) {
+        municipalityValue = (p?.municipality ?? "").trim();
+        if (!municipalityValue) throw new Error("Município bloqueado ausente.");
+      } else if (isValidMunicipality(municipality, uf)) {
+        municipalityValue = formatMunicipality(municipality, uf);
+      } else {
+        throw new Error("Selecione um município válido.");
+      }
+      const emergencyNameValue = lock("emergencyContactName")
+        ? (p?.emergencyContactName ?? "").trim()
+        : emergencyName.trim();
       return updatePatient(patientId, {
         fullName: fullName.trim(),
         birthDate: birthIso,
-        municipality: formatMunicipality(municipality, uf),
+        municipality: municipalityValue,
         sex,
-        emergencyContactName: emergencyName.trim(),
+        emergencyContactName: emergencyNameValue,
         emergencyContactPhone: phone,
         emergencyContactRelation: emergencyRelation.trim() || undefined,
         notes: notes.trim() || undefined,
@@ -223,16 +248,19 @@ export default function ChildProfileScreen() {
               onChangeUf={setUf}
               onChangeMunicipality={setMunicipality}
               required
+              disabled={lock("municipality")}
             />
             <Field
-              label="Contato de emergência"
+              label={`Contato de emergência${lock("emergencyContactName") ? " (bloqueado)" : ""}`}
               value={emergencyName}
               onChangeText={setEmergencyName}
+              editable={!lock("emergencyContactName")}
             />
             <PhoneField
-              label="Telefone do contato"
+              label={`Telefone do contato${lock("emergencyContactPhone") ? " (bloqueado)" : ""}`}
               value={emergencyPhone}
               onChangeText={setEmergencyPhone}
+              editable={!lock("emergencyContactPhone")}
             />
             <Field
               label="Parentesco"

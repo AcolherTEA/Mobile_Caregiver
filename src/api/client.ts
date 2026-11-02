@@ -1,4 +1,5 @@
 import { useAuthStore } from "../stores/authStore";
+import { createRefreshMutex } from "./refreshMutex";
 import type { ApiErrorBody, AuthTokensResponse } from "./types";
 
 const CLIENT_ID = "mobile-caregiver";
@@ -20,44 +21,39 @@ export class ApiError extends Error {
   }
 }
 
-let refreshing: Promise<string> | null = null;
-
-async function refreshAccessToken(): Promise<string> {
+const runRefresh = createRefreshMutex(async () => {
   const session = useAuthStore.getState().session;
   if (!session?.refreshToken) {
     return "";
   }
-  if (!refreshing) {
-    refreshing = fetch(`${getApiBaseUrl()}${REFRESH_PATH}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken: session.refreshToken }),
-    })
-      .then(async (response): Promise<string> => {
-        if (!response.ok) {
-          if (response.status === 401 || response.status === 403) {
-            const failedUserId = session.user.id;
-            useAuthStore.getState().clearSession();
-            const { getBiometricMeta } = await import("../lib/biometricSession");
-            const meta = await getBiometricMeta();
-            if (meta?.userId === failedUserId) {
-              const { wipeBiometricLogin } = await import("../lib/biometricLogin");
-              await wipeBiometricLogin();
-            }
-          }
-          return "";
-        }
-        const data = (await response.json()) as AuthTokensResponse;
-        const nextSession = useAuthStore.getState().setSessionFromResponse(data);
-        const { syncBiometricVault } = await import("../lib/biometricLogin");
-        await syncBiometricVault(nextSession);
-        return data.accessToken ?? "";
-      })
-      .finally(() => {
-        refreshing = null;
-      });
+  const response = await fetch(`${getApiBaseUrl()}${REFRESH_PATH}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken: session.refreshToken }),
+  });
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      const failedUserId = session.user.id;
+      useAuthStore.getState().clearSession();
+      const { getBiometricMeta } = await import("../lib/biometricSession");
+      const meta = await getBiometricMeta();
+      if (meta?.userId === failedUserId) {
+        const { wipeBiometricLogin } = await import("../lib/biometricLogin");
+        await wipeBiometricLogin();
+      }
+    }
+    return "";
   }
-  return refreshing;
+  const data = (await response.json()) as AuthTokensResponse;
+  const nextSession = useAuthStore.getState().setSessionFromResponse(data);
+  const { syncBiometricVault } = await import("../lib/biometricLogin");
+  await syncBiometricVault(nextSession);
+  return data.accessToken ?? "";
+});
+
+/** Refresh com mutex in-process (AUTH-005 — biometria e 401 compartilham). */
+export async function refreshAccessToken(): Promise<string> {
+  return runRefresh();
 }
 
 function isFormDataBody(body: BodyInit | null | undefined): boolean {

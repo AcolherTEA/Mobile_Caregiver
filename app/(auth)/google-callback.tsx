@@ -45,7 +45,13 @@ export default function GoogleCallbackScreen() {
         setFailed(true);
         return;
       }
-      const nextTicket = typeof params.ticket === "string" ? params.ticket : "";
+      // AUTH-006: preferir #ticket= (fragment); fallback query ?ticket= (deep links antigos).
+      let nextTicket = typeof params.ticket === "string" ? params.ticket : "";
+      if (!nextTicket && typeof window !== "undefined" && window.location?.hash) {
+        const hash = window.location.hash.replace(/^#/, "");
+        const frag = new URLSearchParams(hash);
+        nextTicket = frag.get("ticket") ?? "";
+      }
       if (!nextTicket) {
         toast.error("Ticket Google ausente.");
         setFailed(true);

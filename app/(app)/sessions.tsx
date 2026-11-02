@@ -72,11 +72,13 @@ export default function SessionsScreen() {
             void (async () => {
               setBusyId(item.sessionId);
               try {
-                await revokeAuthSession(item.sessionId).catch(() => undefined);
+                await revokeAuthSession(item.sessionId);
                 clearPatient(null);
                 await wipeBiometricLogin();
                 clear();
                 router.replace("/(auth)/login");
+              } catch {
+                toast.error("Não foi possível encerrar a sessão. Tente de novo.");
               } finally {
                 setBusyId(null);
               }

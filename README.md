@@ -2,12 +2,12 @@
 
 App do **cuidador** em Expo Router + React Native, conectado ao `Backend_Server` com dados reais (`X-Client-Id: mobile-caregiver`).
 
-O **painel do médico** fica no site Vite [`Frontend_APP`](../Frontend_APP) (`web-physician`), não neste app.
+O **painel do médico** fica no Next.js [`Web_Physician`](../Web_Physician) (`web-physician`), não neste app.
 
 ## Stack
 
-- Expo ~57, Expo Router, React Query, Zustand + SecureStore
-- Tema roxo alinhado ao `Frontend_APP` (`src/theme.ts`, logo, action-cards)
+- Expo SDK 58, Expo Router, React Query, Zustand + SecureStore
+- Tema teal (`src/theme.ts`, primary `#05606E`)
 - Client HTTP em `src/api/*` (contrato em `docs/openapi/openapi.yaml`)
 
 ## Pré-requisitos
@@ -59,7 +59,7 @@ Usa as **mesmas credenciais** do Backend / Auth Lab (`GOOGLE_OAUTH_CLIENT_ID` + 
 
 Mesmo `CLIENT_ID` / `CLIENT_SECRET` do Auth Lab. Para voltar o Auth Lab, aponte `GOOGLE_OAUTH_REDIRECT_URI` de novo para `http://localhost:3000/login/google-callback` e reinicie a API.
 
-**Importante:** Google só entra em conta **já cadastrada com CPF** (mesmo e-mail). Se aparecer `ACCOUNT_NOT_REGISTERED`, use “Criar conta” antes.
+**Importante:** Google só entra em conta **já cadastrada com CPF** (mesmo e-mail). Se aparecer `ACCOUNT_NOT_REGISTERED`, use “Criar conta” antes. O ticket OAuth volta no **fragment** `#ticket=` (AUTH-006).
 
 ## Gaps de integração
 
@@ -67,11 +67,9 @@ Ver [INTEGRATION_GAPS.md](./INTEGRATION_GAPS.md).
 
 ## Expo Go e versão do SDK
 
-Este app usa **Expo SDK 57**. O projeto Adoo em `projetos_share/.../app_novo/app` usa **SDK 54**.
+Este app usa **Expo SDK 58**. O **Expo Go do celular só abre projetos do mesmo SDK** da versão do app instalada.
 
-O **Expo Go do celular só abre projetos do mesmo SDK** da versão do app instalada. Se o Adoo abre e este não:
-
-1. Atualize o Expo Go na loja (precisa suportar SDK 57), **ou**
+1. Atualize o Expo Go na loja (precisa suportar SDK 58), **ou**
 2. Use o modo web: `npx expo start --web` (pressione `w`).
 
 Não abra `http://localhost:8081` direto no Chrome — isso é o manifesto JSON do Metro, não a UI.

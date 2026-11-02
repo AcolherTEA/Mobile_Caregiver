@@ -45,7 +45,8 @@
     "android": "expo start --lan --android",
     "ios": "expo start --lan --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:unit": "node --test src/api/refreshMutex.test.mjs"
   },
   "private": true
 }

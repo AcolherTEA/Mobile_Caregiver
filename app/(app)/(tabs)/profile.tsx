@@ -26,7 +26,6 @@ import { Avatar } from "../../../src/components/ui";
 import {
   getConflictingBiometricAccount,
   isBiometricEnabledForCurrentUser,
-  parkSessionForBiometricLogin,
   wipeBiometricLogin,
 } from "../../../src/lib/biometricLogin";
 import {
@@ -203,15 +202,13 @@ export default function ProfileScreen() {
 
   const onLogout = async () => {
     clearPatient(null);
+    // AUTH-002: Sair sempre revoga no servidor (sem soft-park com sessão ACTIVE).
+    await logout().catch(() => undefined);
     const bioForMe = await isBiometricEnabledForCurrentUser();
-    if (bioForMe && session) {
-      // Soft logout: sessão desta conta fica no aparelho para "Entrar com digital".
-      await parkSessionForBiometricLogin();
-    } else {
-      await logout().catch(() => undefined);
-      // Não apaga biometria de outra conta no mesmo aparelho.
-      clear();
+    if (bioForMe) {
+      await wipeBiometricLogin();
     }
+    clear();
     router.replace("/(auth)/login");
   };
 

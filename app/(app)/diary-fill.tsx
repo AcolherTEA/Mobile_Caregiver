@@ -238,11 +238,16 @@ export default function DiaryFillScreen() {
         answers: answersToPayload(answers),
       });
       if (isCrisis && notifyNetwork) {
+        const savedCycleId =
+          board.items.find((i) => i.outcomeCode === card.outcomeCode)?.cycleId ??
+          card.cycleId ??
+          null;
         await createCrisisAlert(patientId, {
           message:
             alertMessage.trim() ||
             "Crise registrada pelo cuidador — a rede foi avisada junto com o registro.",
           notifyContacts: true,
+          diaryCycleId: savedCycleId,
         });
       }
       return board;

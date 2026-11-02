@@ -123,7 +123,17 @@ export function TermsAcceptance({
         })}
       </View>
 
-      <Pressable style={styles.checkRow} onPress={onToggle} accessibilityRole="checkbox">
+      <Pressable
+        style={styles.checkRow}
+        onPress={onToggle}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: accepted }}
+        accessibilityLabel={
+          terms.length === 1
+            ? `Li e aceito ${terms[0].termName || "o termo acima"}`
+            : "Li e aceito os termos acima"
+        }
+      >
         <SelectionBox checked={accepted} />
         <Text style={styles.checkText}>
           Li e aceito{" "}

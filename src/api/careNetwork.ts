@@ -59,7 +59,11 @@ export function deleteCareContact(patientId: string, contactId: string) {
 
 export function createCrisisAlert(
   patientId: string,
-  body: { message?: string; notifyContacts?: boolean } = {},
+  body: {
+    message?: string;
+    notifyContacts?: boolean;
+    diaryCycleId?: string | null;
+  } = {},
 ) {
   return apiFetch<CrisisAlert>(`/api/v1/patients/${patientId}/crisis-alerts`, {
     method: "POST",

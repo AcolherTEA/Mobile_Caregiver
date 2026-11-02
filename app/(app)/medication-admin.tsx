@@ -149,7 +149,8 @@ export default function MedicationAdminScreen() {
           timeLabel = `Próxima · ${localLabel} (a cada ${med.intervalHours ?? "?"}h)`;
         }
         out.push({
-          key: med.id,
+          // MED-001: chave distinta da medicação — “próxima” não é “já dada hoje”.
+          key: `${med.id}:next`,
           medication: med,
           timeLabel,
           plannedAtIso,
@@ -198,7 +199,7 @@ export default function MedicationAdminScreen() {
       const medId = editingAdmin.medicationId;
       const timeId = editingAdmin.plannedTimeId;
       if (medId && timeId) setSelectedKey(`${medId}:${timeId}`);
-      else if (medId) setSelectedKey(medId);
+      else if (medId) setSelectedKey(`${medId}:next`);
       setActualDose(editingAdmin.actualDose ?? "");
     }
     const late = editingAdmin.varianceFlags?.includes("LATE") ?? false;
@@ -219,11 +220,22 @@ export default function MedicationAdminScreen() {
 
   const alreadyDone = useMemo(() => {
     if (!selected || editingId) return false;
-    return pageContent(adminsQuery.data).some(
-      (a) =>
-        a.medicationId === selected.medication.id &&
-        (selected.timeId ? a.plannedTimeId === selected.timeId : true),
-    );
+    // MED-001: intervalo — o slot `:next` nunca bloqueia por outra dose do dia.
+    if (selected.medication.scheduleMode === "EVERY_N_HOURS") {
+      return false;
+    }
+    const admins = pageContent(adminsQuery.data);
+    return admins.some((a) => {
+      if (a.medicationId !== selected.medication.id) return false;
+      if (selected.timeId) return a.plannedTimeId === selected.timeId;
+      if (!a.plannedAt) return false;
+      const planned = new Date(a.plannedAt).toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "America/Fortaleza",
+      });
+      return planned === selected.timeLabel;
+    });
   }, [adminsQuery.data, selected, editingId]);
 
   const saveMutation = useMutation({
@@ -385,11 +397,19 @@ export default function MedicationAdminScreen() {
                 placeholder="Escolher medicação…"
                 value={selected?.key}
                 options={slots.map((slot) => {
-                  const done = pageContent(adminsQuery.data).some(
-                    (a) =>
-                      a.medicationId === slot.medication.id &&
-                      (slot.timeId ? a.plannedTimeId === slot.timeId : true),
-                  );
+                  const done =
+                    slot.medication.scheduleMode !== "EVERY_N_HOURS" &&
+                    pageContent(adminsQuery.data).some((a) => {
+                      if (a.medicationId !== slot.medication.id) return false;
+                      if (slot.timeId) return a.plannedTimeId === slot.timeId;
+                      if (!a.plannedAt) return false;
+                      const planned = new Date(a.plannedAt).toLocaleTimeString("pt-BR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        timeZone: "America/Fortaleza",
+                      });
+                      return planned === slot.timeLabel;
+                    });
                   return {
                     value: slot.key,
                     label: `${slot.medication.name} · ${slot.timeLabel}`,

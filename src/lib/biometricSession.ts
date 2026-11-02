@@ -19,21 +19,45 @@ type AccountIndex = {
   accounts: MultiAccountMeta[];
 };
 
-async function secureGet(key: string): Promise<string | null> {
+async function secureGet(
+  key: string,
+  requireAuth = false,
+): Promise<string | null> {
   if (Platform.OS === "web") return null;
   try {
     const SecureStore = await import("expo-secure-store");
-    return SecureStore.getItemAsync(key);
+    return SecureStore.getItemAsync(
+      key,
+      requireAuth
+        ? {
+            requireAuthentication: true,
+            authenticationPrompt: "Desbloquear sessão Acolher TEA",
+          }
+        : undefined,
+    );
   } catch {
     return null;
   }
 }
 
-async function secureSet(key: string, value: string): Promise<void> {
+async function secureSet(
+  key: string,
+  value: string,
+  requireAuth = false,
+): Promise<void> {
   if (Platform.OS === "web") return;
   try {
     const SecureStore = await import("expo-secure-store");
-    await SecureStore.setItemAsync(key, value);
+    await SecureStore.setItemAsync(
+      key,
+      value,
+      requireAuth
+        ? {
+            requireAuthentication: true,
+            authenticationPrompt: "Desbloquear sessão Acolher TEA",
+          }
+        : undefined,
+    );
   } catch {
     /* ignore */
   }
@@ -202,13 +226,14 @@ export async function getBiometricMeta(): Promise<BiometricAccountMeta | null> {
 export async function saveBiometricSession(session: AuthSession): Promise<void> {
   if (Platform.OS === "web") return;
   await migrateToSingleBiometricSlot();
-  await secureSet(VAULT_KEY, JSON.stringify(session));
+  // AUTH-003: vault exige autenticação do SO para gravar/ler tokens.
+  await secureSet(VAULT_KEY, JSON.stringify(session), true);
   await AsyncStorage.setItem(META_KEY, JSON.stringify(metaFromSession(session)));
 }
 
 export async function loadBiometricSession(): Promise<AuthSession | null> {
   await migrateToSingleBiometricSlot();
-  const raw = await secureGet(VAULT_KEY);
+  const raw = await secureGet(VAULT_KEY, true);
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);

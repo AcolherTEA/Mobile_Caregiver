@@ -1,11 +1,10 @@
 import { Platform } from "react-native";
 
-import { getApiBaseUrl } from "../api/client";
-import type { AuthTokensResponse } from "../api/types";
+import { refreshAccessToken } from "../api/client";
 import { useAuthStore, type AuthSession } from "../stores/authStore";
 import { useBiometricStore } from "../stores/biometricStore";
 import { usePatientStore } from "../stores/patientStore";
-import { authenticateWithBiometrics, getBiometricCapability } from "./biometrics";
+import { getBiometricCapability } from "./biometrics";
 import {
   clearBiometricSession,
   getBiometricMeta,
@@ -14,8 +13,6 @@ import {
   saveBiometricSession,
   type BiometricAccountMeta,
 } from "./biometricSession";
-
-const REFRESH_PATH = "/api/v1/auth/refresh";
 
 export type BiometricLoginOffer = {
   offer: boolean;
@@ -71,33 +68,11 @@ export async function syncBiometricVault(session: AuthSession | null | undefined
   await saveBiometricSession(session);
 }
 
-/** Soft logout: mantém sessão no cofre se biometria desta conta estiver ativa. */
-export async function parkSessionForBiometricLogin(): Promise<void> {
-  const session = useAuthStore.getState().session;
-  if (session && useBiometricStore.getState().enabled) {
-    const meta = await getBiometricMeta();
-    if (!meta || meta.userId === session.user.id) {
-      await saveBiometricSession(session);
-    }
-  }
-  useAuthStore.getState().clearSession();
-}
-
 async function refreshParkedSession(session: AuthSession): Promise<AuthSession | null> {
-  try {
-    const response = await fetch(`${getApiBaseUrl()}${REFRESH_PATH}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken: session.refreshToken }),
-    });
-    if (!response.ok) {
-      return null;
-    }
-    const data = (await response.json()) as AuthTokensResponse;
-    return useAuthStore.getState().setSessionFromResponse(data);
-  } catch {
-    return null;
-  }
+  useAuthStore.getState().restoreSession(session);
+  const access = await refreshAccessToken();
+  if (!access) return null;
+  return useAuthStore.getState().session;
 }
 
 /**
@@ -111,14 +86,13 @@ export async function loginWithBiometrics(): Promise<{ ok: true } | { ok: false;
   if (!useBiometricStore.getState().enabled) {
     return { ok: false, error: "Ative a biometria no Perfil após entrar." };
   }
+  // AUTH-003: leitura do vault já exige biometria do SO (SecureStore.requireAuthentication).
   const parked = await loadBiometricSession();
   if (!parked) {
-    return { ok: false, error: "Nenhuma sessão salva. Entre com e-mail ou Google primeiro." };
-  }
-  const cap = await getBiometricCapability();
-  const auth = await authenticateWithBiometrics(`Entrar com ${cap.label}`);
-  if (!auth.success) {
-    return { ok: false, error: auth.error ?? "Não autenticado." };
+    return {
+      ok: false,
+      error: "Nenhuma sessão salva ou biometria cancelada. Entre com e-mail ou Google primeiro.",
+    };
   }
 
   usePatientStore.getState().setSelectedPatientId(null);

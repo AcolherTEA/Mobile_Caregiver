@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -54,6 +54,7 @@ export default function SignupScreen() {
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const [terms, setTerms] = useState<LegalTermVersionResponse[]>([]);
+  const [termsLoadState, setTermsLoadState] = useState<"loading" | "ok" | "error">("loading");
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -61,13 +62,25 @@ export default function SignupScreen() {
     typeof params.registrationInviteToken === "string" ? params.registrationInviteToken : "";
   const patientInviteToken = typeof params.inviteToken === "string" ? params.inviteToken : "";
 
-  useEffect(() => {
+  const loadTerms = () => {
+    setTermsLoadState("loading");
     fetchRequiredTerms("REGISTER")
-      .then(setTerms)
+      .then((list) => {
+        setTerms(list);
+        setTermsLoadState(list.length > 0 ? "ok" : "error");
+        if (list.length === 0) {
+          toast.error("Termos indisponíveis no momento. Tente de novo em instantes.");
+        }
+      })
       .catch(() => {
         setTerms([]);
+        setTermsLoadState("error");
         toast.error("Não foi possível carregar os termos. Verifique a conexão e tente de novo.");
       });
+  };
+
+  useEffect(() => {
+    loadTerms();
   }, []);
 
   useEffect(() => {
@@ -94,7 +107,12 @@ export default function SignupScreen() {
   };
 
   const onSubmit = async () => {
-    if (!accepted && terms.length > 0) {
+    // INV-001: não cadastrar sem termos carregados e aceitos de fato.
+    if (termsLoadState !== "ok" || terms.length === 0) {
+      toast.error("Aguarde o carregamento dos termos ou tente de novo.");
+      return;
+    }
+    if (!accepted) {
       toast.error("Aceite o termo de privacidade para criar a conta.");
       return;
     }
@@ -116,6 +134,7 @@ export default function SignupScreen() {
         password,
         phone: phone || undefined,
         termAcceptances: acceptances,
+        termsAccepted: accepted && terms.length > 0,
         registrationInviteToken: registrationInviteToken || undefined,
       });
       if (isEmailVerificationRequired(response)) {
@@ -199,14 +218,25 @@ export default function SignupScreen() {
           autoComplete="password-new"
         />
 
-        <TermsAcceptance
-          terms={terms}
-          accepted={accepted}
-          onToggle={() => setAccepted((v) => !v)}
-        />
+        {termsLoadState === "error" ? (
+          <View style={{ marginTop: 12, gap: 8 }}>
+            <Muted>Não foi possível carregar os termos de privacidade.</Muted>
+            <Button label="Tentar carregar termos" secondary onPress={loadTerms} />
+          </View>
+        ) : (
+          <TermsAcceptance
+            terms={terms}
+            accepted={accepted}
+            onToggle={() => setAccepted((v) => !v)}
+          />
+        )}
 
         <View style={{ marginTop: 20 }}>
-          <Button label={busy ? "Aguarde…" : "Criar conta"} onPress={onSubmit} disabled={busy} />
+          <Button
+            label={busy ? "Aguarde…" : "Criar conta"}
+            onPress={onSubmit}
+            disabled={busy || termsLoadState !== "ok" || terms.length === 0 || !accepted}
+          />
         </View>
         <Link href="/(auth)/login" style={styles.link}>
           Já tenho conta — entrar (e-mail ou Google)

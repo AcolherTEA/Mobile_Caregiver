@@ -100,6 +100,7 @@ export async function registerCaregiver(input: {
   password: string;
   phone?: string;
   termAcceptances: Record<string, boolean>;
+  termsAccepted: boolean;
   registrationInviteToken?: string;
 }): Promise<AuthTokensResponse> {
   const params = new URLSearchParams();
@@ -117,7 +118,7 @@ export async function registerCaregiver(input: {
       password: input.password,
       phone: input.phone?.trim() || null,
       termAcceptances: input.termAcceptances,
-      termsAccepted: true,
+      termsAccepted: input.termsAccepted,
     }),
   });
 }

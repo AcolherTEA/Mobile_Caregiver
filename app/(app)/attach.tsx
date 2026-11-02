@@ -14,7 +14,7 @@ import {
 import { useToast } from "../../src/components/Toast";
 import { PageSkeleton } from "../../src/components/Skeleton";
 import { Button, ErrorText, PageHeading } from "../../src/components/ui";
-import { attachmentEntityLabel } from "../../src/lib/laudo";
+import { attachmentEntityLabel, LAUDO_MIME_TYPES } from "../../src/lib/laudo";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -35,7 +35,7 @@ export default function AttachScreen() {
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      const picked = await pickAttachmentFile();
+      const picked = await pickAttachmentFile([...LAUDO_MIME_TYPES]);
       if (!picked) throw new Error("Cancelado");
       return uploadAttachment(patientId!, picked, "PATIENT", patientId!);
     },
@@ -72,7 +72,7 @@ export default function AttachScreen() {
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 40 }}>
         <PageHeading
           title="Anexos"
-          subtitle="S3 se configurado; senão disco local no servidor"
+          subtitle="PDF ou imagem (PNG/JPEG), até o limite do servidor"
           onBack={() => router.back()}
         />
         <ErrorText>{listQuery.error ? authErrorMessage(listQuery.error) : null}</ErrorText>
@@ -87,7 +87,7 @@ export default function AttachScreen() {
             <View key={f.id} style={styles.card}>
               <Text style={styles.name}>{f.originalName}</Text>
               <Text style={styles.meta}>
-                {f.storage} · {Math.round(f.sizeBytes / 1024)} KB
+                {Math.round(f.sizeBytes / 1024)} KB
                 {kind ? ` · ${kind}` : ""}
               </Text>
               <Button

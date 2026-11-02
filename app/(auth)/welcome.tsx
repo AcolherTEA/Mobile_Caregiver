@@ -118,7 +118,9 @@ export default function WelcomeScreen() {
         <Button label="Já tenho conta" secondary onPress={() => router.push("/(auth)/login")} />
         <View style={styles.captionRow}>
           <Lock size={12} color={colors.muted} strokeWidth={2.2} />
-          <Text style={styles.caption}>Seus registros ficam guardados neste aparelho</Text>
+          <Text style={styles.caption}>
+            Seus dados ficam na sua conta no servidor, com acesso protegido conforme nossos termos
+          </Text>
         </View>
       </EntranceBlock>
     </SafeAreaView>

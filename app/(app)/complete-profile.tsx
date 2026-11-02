@@ -207,6 +207,10 @@ export default function CompleteProfileScreen() {
       if (diagnosisDate.trim() && !diagnosisIso) {
         throw new Error("Data do diagnóstico inválida. Use DD/MM/AAAA.");
       }
+      // CHD-001: diagnóstico confirmado exige data no client.
+      if (diagnosisConfirmed && !diagnosisIso) {
+        throw new Error("Informe a data do diagnóstico quando o diagnóstico estiver confirmado.");
+      }
       const lockedFields = new Set(patientQuery.data?.lockedFields ?? []);
       // Campos locked: reenviar o valor exato do servidor (sem reformatar → evita FIELD_LOCKED).
       let phone: string;
