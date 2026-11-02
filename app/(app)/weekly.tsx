@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { getDiaryBoard } from "../../src/api/diary";
 import { PageSkeleton } from "../../src/components/Skeleton";
 import { Button, PageHeading } from "../../src/components/ui";
+import { cadenceLabel, friendlyFillStatus } from "../../src/outcomeVisuals";
 import { usePatientStore } from "../../src/stores/patientStore";
 import { space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -50,11 +51,11 @@ export default function WeeklyScreen() {
       <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 40 }}>
         <PageHeading
           title="Desfechos do período"
-          subtitle="Semanal e mensal — formulário dinâmico da API"
+          subtitle="Perguntas semanais e mensais para acompanhar a criança"
           onBack={() => router.back()}
         />
         {!items.length ? (
-          <Text style={styles.empty}>Nenhum desfecho semanal/mensal no board atual.</Text>
+          <Text style={styles.empty}>Nenhum desfecho semanal ou mensal neste período.</Text>
         ) : null}
         {items.map((item) => (
           <Pressable
@@ -69,8 +70,8 @@ export default function WeeklyScreen() {
           >
             <Text style={styles.question}>{item.outcomeName}</Text>
             <Text style={styles.hint}>
-              {item.cadence} · {item.fillStatus}
-              {item.late ? " · atrasado" : ""}
+              {cadenceLabel(item.cadence)} ·{" "}
+              {friendlyFillStatus(item.fillStatus, item.late, colors)}
             </Text>
           </Pressable>
         ))}

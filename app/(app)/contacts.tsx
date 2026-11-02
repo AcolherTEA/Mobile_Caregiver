@@ -133,6 +133,7 @@ export default function ContactsScreen() {
   const emergencyName = patient?.emergencyContactName ?? "";
   const emergencyPhone = patient?.emergencyContactPhone ?? "";
   const emergencyRelation = patient?.emergencyContactRelation ?? "";
+  const emergencyEmail = patient?.emergencyContactEmail?.trim() ?? "";
   const hasEmergency =
     !isMissingValue(emergencyName) && !isMissingValue(emergencyPhone);
   const careContacts = contactsQuery.data ?? [];
@@ -178,6 +179,11 @@ export default function ContactsScreen() {
                 <Pressable onPress={() => Linking.openURL(`sms:${emergencyPhone}`)}>
                   <Text style={styles.link}>SMS</Text>
                 </Pressable>
+                {emergencyEmail ? (
+                  <Pressable onPress={() => Linking.openURL(`mailto:${emergencyEmail}`)}>
+                    <Text style={styles.link}>E-mail</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable onPress={goEditEmergency}>
                   <Text style={styles.link}>Editar na ficha</Text>
                 </Pressable>

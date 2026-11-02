@@ -53,6 +53,7 @@ function resetCreateForm() {
     emergencyName: "",
     emergencyPhone: "",
     emergencyRelation: "",
+    emergencyEmail: "",
   };
 }
 
@@ -108,6 +109,7 @@ export default function ChildrenScreen() {
         emergencyContactName: form.emergencyName.trim(),
         emergencyContactPhone: phone,
         emergencyContactRelation: form.emergencyRelation.trim() || undefined,
+        emergencyContactEmail: form.emergencyEmail.trim() || undefined,
         clinicalProfile: {
           diagnosisConfirmed: false,
           autismSupportLevel: "NOT_INFORMED",
@@ -388,6 +390,14 @@ export default function ChildrenScreen() {
           label="Telefone do contato"
           value={form.emergencyPhone}
           onChangeText={(emergencyPhone) => setForm((f) => ({ ...f, emergencyPhone }))}
+        />
+        <Field
+          label="E-mail do contato (opcional)"
+          value={form.emergencyEmail}
+          onChangeText={(emergencyEmail) => setForm((f) => ({ ...f, emergencyEmail }))}
+          autoCapitalize="none"
+          keyboardType="email-address"
+          placeholder="Para aviso por e-mail na crise"
         />
         <Field
           label="Parentesco (opcional)"

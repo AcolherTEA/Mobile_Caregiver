@@ -564,7 +564,7 @@ function DoseRow({
           {doseLabel ? ` · ${doseLabel}` : ""}
         </Text>
         <Text style={[styles.doseMeta, late && { color: colors.danger }]}>
-          {late ? "Atrasada" : "Ainda não dada"}
+          {late ? "Atrasada" : "Ainda não administrada"}
         </Text>
       </View>
       <View style={[styles.doseBtn, late && styles.doseBtnLate]}>

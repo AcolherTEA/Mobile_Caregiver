@@ -84,6 +84,7 @@ export default function CompleteProfileScreen() {
   const [emergencyName, setEmergencyName] = useState("");
   const [emergencyPhone, setEmergencyPhone] = useState("");
   const [emergencyRelation, setEmergencyRelation] = useState("");
+  const [emergencyEmail, setEmergencyEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [diagnosisConfirmed, setDiagnosisConfirmed] = useState(false);
   const [diagnosisDate, setDiagnosisDate] = useState("");
@@ -134,6 +135,7 @@ export default function CompleteProfileScreen() {
     setEmergencyName(cleanPlaceholder(p.emergencyContactName));
     setEmergencyPhone(maskPhoneBr(cleanPlaceholder(p.emergencyContactPhone)));
     setEmergencyRelation(p.emergencyContactRelation ?? "");
+    setEmergencyEmail(p.emergencyContactEmail?.trim() ?? "");
     setNotes(p.notes ?? "");
     setDiagnosisConfirmed(p.clinicalProfile?.diagnosisConfirmed ?? false);
     setDiagnosisDate(isoToDateBr(p.clinicalProfile?.diagnosisDate));
@@ -259,6 +261,7 @@ export default function CompleteProfileScreen() {
         emergencyContactName: emergencyNameValue,
         emergencyContactPhone: phone,
         emergencyContactRelation: emergencyRelation.trim() || undefined,
+        emergencyContactEmail: emergencyEmail.trim() || undefined,
         notes: notes.trim() || undefined,
         clinicalProfile: {
           diagnosisConfirmed,
@@ -405,6 +408,14 @@ export default function CompleteProfileScreen() {
         value={emergencyPhone}
         onChangeText={setEmergencyPhone}
         editable={!lock("emergencyContactPhone")}
+      />
+      <Field
+        label="E-mail do contato (opcional)"
+        value={emergencyEmail}
+        onChangeText={setEmergencyEmail}
+        autoCapitalize="none"
+        keyboardType="email-address"
+        placeholder="Para aviso por e-mail na crise"
       />
       <Field label="Parentesco" value={emergencyRelation} onChangeText={setEmergencyRelation} />
       <Field label="Observações" value={notes} onChangeText={setNotes} />

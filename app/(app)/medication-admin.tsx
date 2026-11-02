@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -95,9 +95,9 @@ export default function MedicationAdminScreen() {
       : null;
 
   const [mode, setMode] = useState<Mode>("prescribed");
-  const [selectedKey, setSelectedKey] = useState<string | null>(
-    medicationId && medicationTimeId ? `${medicationId}:${medicationTimeId}` : medicationId ?? null,
-  );
+  // Prefiro não fixar selectedKey no mount: intervalo usa `${id}:next`, não só `id`.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const prefSlotApplied = useRef(false);
   const [status, setStatus] = useState<AdministrationStatus>("AS_PLANNED");
   const [actualDose, setActualDose] = useState("");
   const [actualNotes, setActualNotes] = useState("");
@@ -185,6 +185,32 @@ export default function MedicationAdminScreen() {
 
   const selected = slots.find((s) => s.key === selectedKey) ?? slots[0] ?? null;
 
+  // Deep link da home (dose atrasada / seguinte): casar medicationId com a chave real do slot.
+  useEffect(() => {
+    if (editingId || prefSlotApplied.current || !slots.length) return;
+    if (!medicationId) {
+      prefSlotApplied.current = true;
+      return;
+    }
+    const preferred = medicationTimeId
+      ? slots.find(
+          (s) => s.medication.id === medicationId && s.timeId === medicationTimeId,
+        )
+      : slots.find((s) => s.medication.id === medicationId);
+    if (preferred) {
+      setSelectedKey(preferred.key);
+      // Dose já vencida (nextDueAt no passado): abrir como atrasada.
+      if (
+        preferred.medication.scheduleMode === "EVERY_N_HOURS" &&
+        preferred.medication.nextDueAt &&
+        new Date(preferred.medication.nextDueAt).getTime() < Date.now() - 5 * 60 * 1000
+      ) {
+        setOnTime(false);
+      }
+    }
+    prefSlotApplied.current = true;
+  }, [slots, medicationId, medicationTimeId, editingId]);
+
   useEffect(() => {
     if (!editingAdmin || hydratedEdit) return;
     if (editingAdmin.status === "ADHOC") {
@@ -245,7 +271,7 @@ export default function MedicationAdminScreen() {
       if (mode === "adhoc") {
         if (!adhocName.trim()) throw new Error("Informe o nome da medicação avulsa");
         if (!givenTime.trim() || !/^\d{2}:\d{2}$/.test(givenTime.trim())) {
-          throw new Error("Informe o horário em que foi dada (HH:MM)");
+          throw new Error("Informe o horário em que foi administrada (HH:MM)");
         }
         body = {
           administeredAt: combineDateAndTime(date, givenTime),
@@ -275,7 +301,7 @@ export default function MedicationAdminScreen() {
         }
         if (status !== "SKIPPED" && !onTime) {
           if (!givenTime.trim() || !/^\d{2}:\d{2}$/.test(givenTime.trim())) {
-            throw new Error("Informe o horário em que a dose foi dada (HH:MM)");
+            throw new Error("Informe o horário em que a dose foi administrada (HH:MM)");
           }
         }
         const administeredAt =
@@ -440,7 +466,7 @@ export default function MedicationAdminScreen() {
                   label="Como foi esta administração?"
                   value={status === "ADHOC" ? "AS_PLANNED" : status}
                   options={[
-                    { value: "AS_PLANNED", label: "Deu conforme a prescrição" },
+                    { value: "AS_PLANNED", label: "Administrada conforme a prescrição" },
                     { value: "DIFFERENT", label: "Dose diferente / não seguiu" },
                     { value: "SKIPPED", label: "Pulou / não administrado" },
                   ]}
@@ -467,7 +493,7 @@ export default function MedicationAdminScreen() {
 
                 {needsActualDose ? (
                   <Field
-                    label="Dose que foi dada"
+                    label="Dose que foi administrada"
                     value={actualDose}
                     onChangeText={setActualDose}
                     placeholder={
@@ -481,7 +507,7 @@ export default function MedicationAdminScreen() {
 
                 {needsGivenTime ? (
                   <TimeField
-                    label="Horário em que foi dada"
+                    label="Horário em que foi administrada"
                     value={givenTime}
                     onChange={setGivenTime}
                   />
@@ -548,7 +574,7 @@ export default function MedicationAdminScreen() {
               label="Motivo / observação"
               value={actualNotes}
               onChangeText={setActualNotes}
-              placeholder="Por que foi dada avulsa"
+              placeholder="Por que foi administrada avulsa"
             />
             <Button
               label="Também abrir desfecho Medicação avulsa"

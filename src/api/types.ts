@@ -119,6 +119,7 @@ export type PatientResponse = {
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelation?: string;
+  emergencyContactEmail?: string | null;
   notes?: string;
   clinicalProfile?: ClinicalProfile | null;
   clinicalTraits?: ClinicalTrait[];
@@ -158,6 +159,7 @@ export type CreatePatientBody = {
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelation?: string;
+  emergencyContactEmail?: string;
   notes?: string;
   clinicalProfile: ClinicalProfileBody;
   clinicalTraits?: ClinicalTraitBody[];
@@ -172,6 +174,7 @@ export type UpdatePatientBody = {
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelation?: string;
+  emergencyContactEmail?: string;
   notes?: string;
   clinicalProfile: ClinicalProfileBody;
   clinicalTraits?: ClinicalTraitBody[];

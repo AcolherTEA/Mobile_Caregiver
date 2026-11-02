@@ -166,7 +166,7 @@ export default function MedicationsTodayScreen() {
                 </View>
 
                 <Text style={styles.summary}>
-                  {doneCount} dada{doneCount === 1 ? "" : "s"}
+                  {doneCount} administrada{doneCount === 1 ? "" : "s"}
                   {overdueCount
                     ? ` · ${overdueCount} atrasada${overdueCount === 1 ? "" : "s"}`
                     : ""}

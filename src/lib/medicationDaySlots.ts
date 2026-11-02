@@ -234,17 +234,17 @@ export function buildDaySlots(
 export function doseStatusLabel(status: DayDoseStatus) {
   switch (status) {
     case "given":
-      return "Dada";
+      return "Administrada";
     case "different":
       return "Dose diferente";
     case "skipped":
       return "Pulada";
     case "late":
-      return "Dada com atraso";
+      return "Administrada com atraso";
     case "overdue":
       return "Atrasada";
     default:
-      return "Falta dar";
+      return "Falta administrar";
   }
 }
 
