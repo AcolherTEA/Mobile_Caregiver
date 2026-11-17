@@ -90,9 +90,8 @@ function fortalezaTimeLabel(iso: string) {
 }
 
 /**
- * EVERY_N_HOURS: próxima dose = última administração real + intervalo (campo nextDueAt no backend).
- * A UI lista as doses já dadas hoje + o próximo vencimento (sem marcar a próxima como “dada”
- * só porque houve outra administração no dia).
+ * EVERY_N_HOURS: próxima dose vem da grade fixa (nextDueAt no backend = âncora + N×intervalo).
+ * Atrasos não deslocam horários futuros. UI: doses já dadas hoje + próximo vencimento.
  */
 function buildIntervalSlots(
   med: Medication,

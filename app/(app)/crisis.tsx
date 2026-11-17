@@ -26,7 +26,7 @@ export default function CrisisAlertScreen() {
     mutationFn: () => {
       if (!patientId) throw new Error("Sem paciente");
       return createCrisisAlert(patientId, {
-        message: message.trim() || "Alerta de crise acionado pelo cuidador",
+        message: message.trim() || "Alerta de crise grave acionado pelo cuidador",
         notifyContacts: true,
       });
     },
@@ -51,10 +51,10 @@ export default function CrisisAlertScreen() {
           <Text style={styles.back}>← Voltar</Text>
         </Pressable>
         <Text style={styles.kicker}>ALERTA URGENTE</Text>
-        <Text style={styles.title}>Avisar a rede agora</Text>
+        <Text style={styles.title}>Alerta de crise grave</Text>
         <Text style={styles.sub}>
-          Dispara notificações para os contatos de crise. Para contar o que aconteceu, use Registrar
-          crise no Registro do dia.
+          Dispara notificações para os contatos de crise grave. Para contar o que aconteceu, use
+          Registrar crise no Registro do dia.
         </Text>
       </SafeAreaView>
       <ScrollView style={styles.body} contentContainerStyle={{ paddingBottom: 40, gap: 12 }}>

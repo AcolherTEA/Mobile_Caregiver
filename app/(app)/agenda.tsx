@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { CalendarClock, ChevronLeft, ChevronRight, Pill } from "lucide-react-native";
+import { CalendarClock, ChevronLeft, ChevronRight, Pill, Stethoscope } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
+import { listCareEventOccurrences } from "../../src/api/careEvents";
 import { listConsultations } from "../../src/api/consultations";
 import { listMedications } from "../../src/api/medications";
 import { MAX_PAGE_SIZE, pageContent } from "../../src/api/pagination";
@@ -33,6 +34,14 @@ import {
 import { usePatientStore } from "../../src/stores/patientStore";
 import { cardShadowStyle, radius, space, type ThemeColors } from "../../src/theme";
 import { useTheme } from "../../src/theme/ThemeProvider";
+
+function monthBounds(viewMonth: Date) {
+  const y = viewMonth.getFullYear();
+  const m = viewMonth.getMonth();
+  const from = toDateKey(new Date(y, m, 1));
+  const to = toDateKey(new Date(y, m + 1, 0));
+  return { from, to };
+}
 
 function isValidDateKey(value: string | undefined): value is string {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -75,6 +84,14 @@ export default function AgendaScreen() {
     enabled: !!patientId && showMeds,
   });
 
+  const { from: monthFrom, to: monthTo } = useMemo(() => monthBounds(viewMonth), [viewMonth]);
+
+  const careEventsQuery = useQuery({
+    queryKey: ["care-event-occurrences", patientId, monthFrom, monthTo],
+    queryFn: () => listCareEventOccurrences(patientId!, monthFrom, monthTo),
+    enabled: !!patientId,
+  });
+
   const consultations = useMemo(
     () =>
       pageContent(consultationsQuery.data).filter(
@@ -96,10 +113,11 @@ export default function AgendaScreen() {
       buildAgendaDayItems({
         consultations,
         medications: medsQuery.data ?? [],
+        careEvents: careEventsQuery.data ?? [],
         dateKey: selectedKey,
         showMeds,
       }),
-    [consultations, medsQuery.data, selectedKey, showMeds],
+    [consultations, medsQuery.data, careEventsQuery.data, selectedKey, showMeds],
   );
 
   const cells = monthGrid(viewMonth);
@@ -144,6 +162,16 @@ export default function AgendaScreen() {
       <PageHeading title="Agenda" subtitle={childName} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.scroll}>
         {errorMsg ? <ErrorText>{errorMsg}</ErrorText> : null}
+
+        <Pressable
+          style={styles.manageEvents}
+          onPress={() => router.push("/(app)/care-events")}
+          accessibilityRole="button"
+          accessibilityLabel="Gerenciar eventos de terapia e fisioterapia"
+        >
+          <Text style={styles.manageEventsText}>Eventos (terapia, fisio…)</Text>
+          <Text style={styles.manageEventsHint}>Criar, marcar presença</Text>
+        </Pressable>
 
         <View style={styles.panel}>
           <View style={styles.calHead}>
@@ -250,6 +278,10 @@ export default function AgendaScreen() {
             <View style={[styles.legendSwatch, { backgroundColor: colors.primarySoft }]} />
             <Text style={styles.legendText}>Consulta</Text>
           </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: colors.amberSoft }]} />
+            <Text style={styles.legendText}>Evento</Text>
+          </View>
           {showMeds ? (
             <View style={styles.legendItem}>
               <View style={[styles.legendSwatch, { backgroundColor: colors.tealSoft }]} />
@@ -320,21 +352,27 @@ export default function AgendaScreen() {
           <View style={styles.panel}>
             <Text style={styles.listHeading}>Neste dia</Text>
             {dayItems.map((item) => {
-              const consult = item.kind === "consultation";
+              const iconBg =
+                item.kind === "consultation"
+                  ? colors.primarySoft
+                  : item.kind === "care_event"
+                    ? colors.amberSoft
+                    : colors.tealSoft;
+              const iconColor =
+                item.kind === "consultation"
+                  ? colors.primary
+                  : item.kind === "care_event"
+                    ? colors.amberDark
+                    : colors.teal;
               return (
                 <View key={`list-${item.key}`} style={styles.listRow}>
-                  <View
-                    style={[
-                      styles.listIcon,
-                      {
-                        backgroundColor: consult ? colors.primarySoft : colors.tealSoft,
-                      },
-                    ]}
-                  >
-                    {consult ? (
-                      <CalendarClock size={16} color={colors.primary} />
+                  <View style={[styles.listIcon, { backgroundColor: iconBg }]}>
+                    {item.kind === "consultation" ? (
+                      <CalendarClock size={16} color={iconColor} />
+                    ) : item.kind === "care_event" ? (
+                      <Stethoscope size={16} color={iconColor} />
                     ) : (
-                      <Pill size={16} color={colors.teal} />
+                      <Pill size={16} color={iconColor} />
                     )}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -384,21 +422,28 @@ function TimelineBlock({
   const top = ((startClamped - workStartMin) / totalMin) * trackHeight;
   const rawH = ((endClamped - startClamped) / totalMin) * trackHeight;
   const height = Math.max(rawH, 28);
-  const consult = item.kind === "consultation";
+  const blockStyle =
+    item.kind === "consultation"
+      ? styles.blockConsult
+      : item.kind === "care_event"
+        ? styles.blockEvent
+        : styles.blockMed;
+  const iconColor =
+    item.kind === "consultation"
+      ? colors.primary
+      : item.kind === "care_event"
+        ? colors.amberDark
+        : colors.teal;
 
   return (
-    <View
-      style={[
-        styles.block,
-        consult ? styles.blockConsult : styles.blockMed,
-        { top, height, zIndex: index + 1 },
-      ]}
-    >
+    <View style={[styles.block, blockStyle, { top, height, zIndex: index + 1 }]}>
       <View style={styles.blockIcon}>
-        {consult ? (
-          <CalendarClock size={14} color={colors.primary} />
+        {item.kind === "consultation" ? (
+          <CalendarClock size={14} color={iconColor} />
+        ) : item.kind === "care_event" ? (
+          <Stethoscope size={14} color={iconColor} />
         ) : (
-          <Pill size={14} color={colors.teal} />
+          <Pill size={14} color={iconColor} />
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -428,6 +473,16 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       padding: space.md,
       ...elev,
     },
+    manageEvents: {
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.amber,
+      backgroundColor: c.amberSoft,
+      padding: space.md,
+      gap: 2,
+    },
+    manageEventsText: { fontSize: 15, fontWeight: "700", color: c.amberDark },
+    manageEventsHint: { fontSize: 12, color: c.muted },
     calHead: {
       flexDirection: "row",
       alignItems: "center",
@@ -570,6 +625,11 @@ function makeStyles(c: ThemeColors, isDark: boolean) {
       backgroundColor: c.tealSoft,
       borderWidth: 1,
       borderColor: c.line,
+    },
+    blockEvent: {
+      backgroundColor: c.amberSoft,
+      borderWidth: 1,
+      borderColor: c.warningBorder,
     },
     blockIcon: { marginTop: 2 },
     blockTitle: { fontSize: 12, fontWeight: "700", color: c.textStrong },

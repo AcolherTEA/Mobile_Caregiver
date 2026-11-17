@@ -438,7 +438,7 @@ export default function HomeScreen() {
           />
           <HomeTile
             styles={styles}
-            title="Alerta de crise"
+            title="Alerta de crise grave"
             icon={<TriangleAlert size={20} color={colors.onDanger} />}
             tone="danger"
             colors={colors}

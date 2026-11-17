@@ -15,6 +15,8 @@ export type SaveMedicationBody = {
   doseUnit?: DoseUnit | null;
   notes?: string;
   active?: boolean;
+  courseType?: "CONTINUOUS" | "FIXED_DAYS" | null;
+  durationDays?: number | null;
   scheduleMode?: MedicationScheduleMode;
   timesPerDay?: number | null;
   intervalHours?: number | null;

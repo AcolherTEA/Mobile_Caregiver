@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
+import { downloadAndSharePatientReport } from "../../src/api/patientReport";
 import { getPatient, updatePatient } from "../../src/api/patients";
 import type { AutismSupportLevel, PatientSex } from "../../src/api/types";
 import { LaudoManager } from "../../src/components/LaudoManager";
@@ -71,6 +72,7 @@ export default function ChildProfileScreen() {
   const [diagnosisConfirmed, setDiagnosisConfirmed] = useState(false);
   const [diagnosisDate, setDiagnosisDate] = useState("");
   const [supportLevel, setSupportLevel] = useState<AutismSupportLevel>("NOT_INFORMED");
+  const [sharingReport, setSharingReport] = useState(false);
 
   const patientQuery = useQuery({
     queryKey: ["patient", patientId],
@@ -283,6 +285,19 @@ export default function ChildProfileScreen() {
               label={saveMutation.isPending ? "Salvando…" : "Salvar dados"}
               onPress={() => saveMutation.mutate()}
               disabled={saveMutation.isPending}
+            />
+            <Button
+              label={sharingReport ? "Gerando PDF…" : "Compartilhar relatório (PDF)"}
+              secondary
+              disabled={sharingReport || !patientId}
+              onPress={() => {
+                if (!patientId) return;
+                setSharingReport(true);
+                void downloadAndSharePatientReport(patientId)
+                  .then(() => toast.success("Relatório pronto para compartilhar."))
+                  .catch((err) => toast.error(authErrorMessage(err) || "Falha ao gerar PDF."))
+                  .finally(() => setSharingReport(false));
+              }}
             />
           </View>
         ) : null}

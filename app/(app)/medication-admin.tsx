@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { authErrorMessage } from "../../src/api/auth";
@@ -11,6 +11,7 @@ import {
   listAdministrations,
   listMedications,
   updateAdministration,
+  updateMedication,
   type SaveAdministrationBody,
 } from "../../src/api/medications";
 import type { Administration, AdministrationStatus, Medication } from "../../src/api/types";
@@ -353,8 +354,71 @@ export default function MedicationAdminScreen() {
       await queryClient.invalidateQueries({ queryKey: ["medications", patientId] });
       void syncLocalRemindersFromApi();
       toast.success("Administração registrada.");
-      if (router.canGoBack()) router.back();
-      else router.replace("/(app)/(tabs)/history");
+
+      const offerAdopt =
+        mode === "prescribed" &&
+        status === "DIFFERENT" &&
+        !!selected &&
+        !!actualDose.trim() &&
+        !dosesEquivalent(
+          actualDose,
+          selected.medication.dose,
+          selected.medication.doseUnit,
+        );
+
+      const finish = () => {
+        if (router.canGoBack()) router.back();
+        else router.replace("/(app)/(tabs)/history");
+      };
+
+      if (!offerAdopt || !patientId || !selected) {
+        finish();
+        return;
+      }
+
+      const newDose = actualDose.trim();
+      Alert.alert(
+        "Nova dose padrão?",
+        `Definir "${newDose}" como dose padrão de ${selected.medication.name} nas próximas administrações?`,
+        [
+          { text: "Não", style: "cancel", onPress: finish },
+          {
+            text: "Sim, definir",
+            onPress: () => {
+              void (async () => {
+                try {
+                  const med = selected.medication;
+                  await updateMedication(patientId, med.id, {
+                    name: med.name,
+                    dose: newDose,
+                    doseUnit: med.doseUnit ?? undefined,
+                    notes: med.notes ?? undefined,
+                    active: med.active !== false,
+                    courseType: med.courseType ?? "CONTINUOUS",
+                    durationDays: med.durationDays ?? undefined,
+                    scheduleMode: med.scheduleMode,
+                    timesPerDay: med.timesPerDay ?? undefined,
+                    intervalHours: med.intervalHours ?? undefined,
+                    anchorTime: med.anchorTime ?? undefined,
+                    periods: med.periods,
+                    times: med.times?.length
+                      ? med.times
+                      : med.schedule
+                          ?.map((s) => s.dueTime || s.time)
+                          .filter((t): t is string => !!t),
+                  });
+                  await queryClient.invalidateQueries({ queryKey: ["medications", patientId] });
+                  toast.success("Dose padrão atualizada.");
+                } catch (err) {
+                  toast.error(authErrorMessage(err));
+                } finally {
+                  finish();
+                }
+              })();
+            },
+          },
+        ],
+      );
     },
     onError: (err) => toast.error(authErrorMessage(err)),
   });

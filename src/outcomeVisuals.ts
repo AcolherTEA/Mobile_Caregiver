@@ -58,6 +58,7 @@ const FALLBACK_BY_CODE: Record<string, string> = {
   FEEDING: "amber",
   GI: "green",
   SOCIAL_COMMUNICATION: "blue",
+  BEHAVIORAL: "indigo",
   MEDICATION_OUTCOME: "indigo",
   MEDICATION_ADHOC: "indigo",
   MEDICATION_CHANGE: "purple",

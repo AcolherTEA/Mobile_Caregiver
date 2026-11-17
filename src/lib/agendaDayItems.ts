@@ -1,3 +1,4 @@
+import type { CareEventOccurrence } from "../api/careEvents";
 import type { Consultation } from "../api/consultations";
 import type { Medication } from "../api/types";
 import { buildDaySlots } from "./medicationDaySlots";
@@ -10,7 +11,7 @@ import {
   minutesOnDay,
 } from "./agendaCalendar";
 
-export type AgendaItemKind = "consultation" | "medication";
+export type AgendaItemKind = "consultation" | "medication" | "care_event";
 
 export type AgendaDayItem = {
   key: string;
@@ -19,6 +20,21 @@ export type AgendaDayItem = {
   endMin: number;
   title: string;
   subtitle?: string;
+};
+
+const AGENDA_CARE_EVENT_MIN = 45;
+
+const EVENT_TYPE_LABEL: Record<string, string> = {
+  THERAPY: "Terapia",
+  PHYSIO: "Fisioterapia",
+  OTHER: "Evento",
+};
+
+const OCC_STATUS_LABEL: Record<string, string> = {
+  PENDING: "Pendente",
+  ATTENDED: "Compareceu",
+  MISSED: "Faltou",
+  RESCHEDULED: "Remarcado",
 };
 
 function isFixedDaySlotLabel(label: string) {
@@ -56,10 +72,11 @@ export function countUpcomingScheduled(
 export function buildAgendaDayItems(args: {
   consultations: Consultation[];
   medications: Medication[];
+  careEvents?: CareEventOccurrence[];
   dateKey: string;
   showMeds: boolean;
 }): AgendaDayItem[] {
-  const { consultations, medications, dateKey, showMeds } = args;
+  const { consultations, medications, careEvents = [], dateKey, showMeds } = args;
   const items: AgendaDayItem[] = [];
 
   for (const c of consultations) {
@@ -110,6 +127,25 @@ export function buildAgendaDayItems(args: {
         });
       }
     }
+  }
+
+  for (const o of careEvents) {
+    if (fortalezaDateKey(o.effectiveAt) !== dateKey) continue;
+    const startMin = minutesOnDay(o.effectiveAt);
+    items.push({
+      key: `e-${o.eventId}-${o.scheduledAt}`,
+      kind: "care_event",
+      startMin,
+      endMin: startMin + AGENDA_CARE_EVENT_MIN,
+      title: o.title,
+      subtitle: [
+        EVENT_TYPE_LABEL[o.eventType] ?? o.eventType,
+        OCC_STATUS_LABEL[o.status] ?? o.status,
+        formatTimeLabel(startMin),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
   }
 
   return items.sort((a, b) => a.startMin - b.startMin || a.title.localeCompare(b.title, "pt-BR"));

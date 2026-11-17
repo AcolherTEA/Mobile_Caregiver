@@ -33,7 +33,7 @@ export default function GuideScreen() {
             </Text>
           </Button>
           <Button
-            label="Avisar a rede agora (alerta)"
+            label="Alerta de crise grave"
             secondary
             onPress={() => router.push("/(app)/crisis")}
           />

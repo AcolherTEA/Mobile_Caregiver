@@ -34,6 +34,7 @@ export default function AppLayout() {
         <Stack.Screen name="notifications" />
         <Stack.Screen name="updates" />
         <Stack.Screen name="agenda" />
+        <Stack.Screen name="care-events" />
         <Stack.Screen name="crisis" />
         <Stack.Screen name="crisis-register" />
         <Stack.Screen name="incident" />
@@ -45,6 +46,7 @@ export default function AppLayout() {
         <Stack.Screen name="attach" />
         <Stack.Screen name="day" />
         <Stack.Screen name="medication-admin" />
+        <Stack.Screen name="medication-plan" />
         <Stack.Screen name="medications-today" />
         <Stack.Screen name="reminder-settings" />
         <Stack.Screen name="sessions" />

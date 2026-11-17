@@ -85,8 +85,14 @@ export default function MedicationsTodayScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <PageHeading
           title="Medicações prescritas"
-          subtitle={`Hoje · ${formatTodayLabel(today)} · registre cada dose`}
+          subtitle={`Hoje · ${formatTodayLabel(today)} · registre doses ou ajuste o plano`}
           onBack={() => router.back()}
+        />
+
+        <Button
+          label="Adicionar medicação"
+          secondary
+          onPress={() => router.push("/(app)/medication-plan")}
         />
 
         <ErrorText>
@@ -100,8 +106,8 @@ export default function MedicationsTodayScreen() {
         {!activeMeds.length ? (
           <SoftPanel style={{ gap: 10 }}>
             <Muted>
-              Nenhuma medicação prescrita ativa. O médico cadastra e altera as prescritas no painel;
-              aqui você só registra as administrações do dia.
+              Nenhuma medicação ativa. Você ou o médico podem cadastrar o plano; as mudanças ficam
+              registradas para o médico acompanhar.
             </Muted>
           </SoftPanel>
         ) : (
@@ -127,6 +133,18 @@ export default function MedicationsTodayScreen() {
                     {doseLabel ? <Text style={styles.medDose}>{doseLabel}</Text> : null}
                     <Text style={styles.medDose}>{formatMedicationCourse(med)}</Text>
                   </View>
+                  <Pressable
+                    onPress={() =>
+                      router.push({
+                        pathname: "/(app)/medication-plan",
+                        params: { medicationId: med.id },
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar plano de ${med.name}`}
+                  >
+                    <Text style={styles.editPlanLink}>Editar plano</Text>
+                  </Pressable>
                 </View>
 
                 <View style={styles.nextRow}>
@@ -358,5 +376,6 @@ function makeStyles(c: ThemeColors) {
       borderRadius: 999,
     },
     editBtnText: { color: c.textStrong, fontSize: 13, fontWeight: "700" },
+    editPlanLink: { color: c.primary, fontSize: 12, fontWeight: "700" },
   });
 }

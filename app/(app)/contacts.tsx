@@ -265,7 +265,7 @@ export default function ContactsScreen() {
         <PhoneField label="Telefone" value={phone} onChangeText={setPhone} />
         <Field label="E-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
         <OptionSelect
-          label="Alerta de crise"
+          label="Alerta de crise grave"
           value={notifyOnCrisis ? "yes" : "no"}
           options={[
             { value: "yes", label: "Avisar em crise" },
